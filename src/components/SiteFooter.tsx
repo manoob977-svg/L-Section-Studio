@@ -5,10 +5,7 @@ export function SiteFooter() {
   return (
     <footer className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3 text-xs text-[var(--text-muted)]">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-semibold text-[var(--text-primary)]">
-          Auto L-Section Studio — Punjab Irrigation &amp; Drainage Suite
-        </span>
-        <span className="hidden text-[11px] opacity-70 sm:inline">
+        <span className="text-[11px] opacity-75">
           © {new Date().getFullYear()} Irfan Aslam
         </span>
       </div>

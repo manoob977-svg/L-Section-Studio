@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  Award,
   Calculator,
   CheckCircle2,
   Clock,
@@ -713,53 +712,6 @@ export function DashboardConsoleView({
                   </Link>
                 </div>
               ))}
-            </div>
-          </section>
-
-          {/* Author Bio (E-E-A-T) */}
-          <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5">
-            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-              <div className="flex items-start gap-3.5">
-                <img
-                  src="/ia-logo.png"
-                  alt="Irfan Aslam — Auto L-Section Studio Author"
-                  width={56}
-                  height={56}
-                  loading="lazy"
-                  className="h-14 w-14 shrink-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] object-contain p-1"
-                />
-                <div>
-                  <div className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[var(--brand-primary)]">
-                    <Award className="h-3.5 w-3.5" />
-                    <span>Author &amp; Creator</span>
-                  </div>
-                  <h2 className="mt-0.5 text-base font-bold">Irfan Aslam</h2>
-                  <p className="text-[11px] font-semibold text-[var(--text-muted)]">
-                    Irrigation &amp; Civil L-Section Engineering Specialist
-                  </p>
-                  <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[var(--text-muted)]">
-                    Creator of Auto L-Section Studio for Punjab Irrigation &amp; Drainage longitudinal section drafting, Manning&apos;s open-channel hydraulic design, and automated AutoCAD DXF, Excel, and Plotter PDF workflows.
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <a
-                  href="https://www.youtube.com/@irfansbe"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-600 hover:text-white"
-                >
-                  YouTube
-                </a>
-                <a
-                  href="https://www.linkedin.com/in/irfan-aslam-185068249"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-xs font-bold text-sky-600 hover:bg-sky-600 hover:text-white"
-                >
-                  LinkedIn
-                </a>
-              </div>
             </div>
           </section>
 

@@ -542,7 +542,7 @@ export function EngineeringShell({
                     </span>
                   </div>
                   <p className="hidden text-[11px] text-[var(--text-muted)] md:block">
-                    Canal &amp; Drain CAD Drafting, Interval Calculation, AI OCR &amp; Supabase Cloud
+                    Canal &amp; Drain CAD Drafting &amp; Interval Calculation
                   </p>
                 </div>
               </Link>
