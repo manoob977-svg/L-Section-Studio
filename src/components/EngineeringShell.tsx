@@ -538,7 +538,7 @@ export function EngineeringShell({
                       Auto L-Section Studio
                     </span>
                     <span className="hidden rounded-full border border-[var(--brand-primary)]/30 bg-[var(--brand-primary)]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--brand-primary)] sm:inline-block">
-                      Punjab Irrigation Suite
+                      Irrigation Engineering
                     </span>
                   </div>
                   <p className="hidden text-[11px] text-[var(--text-muted)] md:block">
