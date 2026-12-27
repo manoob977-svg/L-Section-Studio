@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { WhatsAppFloat } from "@/components/WhatsAppFloat";
 import { getSiteUrl, SITE_NAME } from "@/lib/seo";
 import "./globals.css";
 
@@ -93,7 +94,10 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-screen font-sans antialiased">{children}</body>
+      <body className="min-h-screen font-sans antialiased">
+        {children}
+        <WhatsAppFloat />
+      </body>
     </html>
   );
 }

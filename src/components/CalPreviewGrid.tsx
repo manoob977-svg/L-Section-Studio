@@ -27,7 +27,7 @@ export function CalPreviewGrid({
     return rows.filter((row) => {
       if (milestonesOnly && !row.is_red_bold) return false;
       if (searchRd.trim() !== "") {
-        const needle = searchRd.trim().replace(/\+/g, "");
+        const needle = searchRd.trim().replace(/[+,]/g, "");
         if (!String(row.rd).includes(needle)) return false;
       }
       return true;

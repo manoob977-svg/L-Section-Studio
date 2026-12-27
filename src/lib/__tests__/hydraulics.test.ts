@@ -161,4 +161,98 @@ describe("Unified L-Section Hydraulic & CAD Engine", () => {
     const synced = syncReachContinuity(gapped);
     expect(synced[1].from_rd).toBe(10000);
   });
+
+  it("computes Manning velocity, bank levels, and revised canal equations accurately", () => {
+    // Check Manning's V = (1.486/n) * R^(2/3) * S^(1/2) on known trapezoidal channel
+    // b=32, d=5.5, z=1.5, S=0.0002, n=0.02 -> A=221.375, P=51.8305, R=4.2711, V=2.767 ft/s
+    const v = calculateVelocityAtRow(
+      {
+        name: "HEAD",
+        rd: "0+000",
+        nsl: 656,
+        q: 450,
+        fsl: 655.5,
+        bedLevel: 650,
+        bedWidth: 32,
+        fsd: 5.5,
+        slope: 0.0002,
+        sideSlope: 1.5,
+        freeBoard: 2.0,
+        bankWidth: "12 / 12",
+        bankLevel: 657.5,
+      },
+      0.02
+    );
+    expect(v).toBeCloseTo(2.767, 2);
+
+    const revRows = calculateDrawingEquations(
+      [
+        {
+          name: "OUTFALL",
+          rd: "0+000",
+          nsl: 251.64,
+          q: 80,
+          fsl: 0,
+          bedLevel: 248.95,
+          bedWidth: 12,
+          fsd: 3.5,
+          slope: 0.0002,
+          sideSlope: 1.5,
+          freeBoard: 2.5,
+          bankWidth: "30/25",
+          bankLevel: 0,
+          isBedLevelAuto: false,
+          isFslAuto: true,
+          hasLast: true,
+          hasProposed: true,
+          lastQ: 70,
+          lastBedLevel: 249.75,
+          lastFsd: 3.0,
+          lastSlope: 0.00025,
+          lastFreeBoard: 2.5,
+          isLastBedLevelAuto: false,
+          isLastFslAuto: true,
+        },
+        {
+          name: "NONE",
+          rd: "1+000",
+          nsl: 252.74,
+          q: 80,
+          fsl: 0,
+          bedLevel: 0,
+          bedWidth: 12,
+          fsd: 3.5,
+          slope: 0.0002,
+          sideSlope: 1.5,
+          freeBoard: 2.5,
+          bankWidth: "30/25",
+          bankLevel: 0,
+          isBedLevelAuto: true,
+          isFslAuto: true,
+          hasLast: true,
+          hasProposed: true,
+          lastQ: 70,
+          lastBedLevel: 0,
+          lastFsd: 3.0,
+          lastSlope: 0.00025,
+          lastFreeBoard: 2.5,
+          isLastBedLevelAuto: true,
+          isLastFslAuto: true,
+        },
+      ],
+      "revised-canal"
+    );
+
+    expect(revRows[0].fsl).toBe(252.45);
+    expect(revRows[0].bankLevel).toBe(254.95);
+    expect(revRows[0].lastFsl).toBe(252.75);
+    expect(revRows[0].lastBankLevel).toBe(255.25);
+
+    expect(revRows[1].bedLevel).toBe(249.15);
+    expect(revRows[1].fsl).toBe(252.65);
+    expect(revRows[1].bankLevel).toBe(255.15);
+    expect(revRows[1].lastBedLevel).toBe(250.0);
+    expect(revRows[1].lastFsl).toBe(253.0);
+    expect(revRows[1].lastBankLevel).toBe(255.5);
+  });
 });

@@ -48,6 +48,7 @@ import {
   formatRD,
   parseRD,
   processExcelTabSeparatedText,
+  roundTo,
 } from "@/lib/hydraulics";
 import { exportCadSheetsToPdf } from "@/lib/pdf";
 import {
@@ -65,6 +66,7 @@ import type {
   StampConfig,
   UnifiedSavedProject,
 } from "@/types/l-section";
+import { AdSlot } from "./AdSlot";
 import { CloudProjectsModal } from "./CloudProjectsModal";
 import { PageHeaderBanner } from "./PageHeaderBanner";
 
@@ -279,6 +281,14 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
     const next = projectState.sheetData.map((r, i) => {
       if (i !== rowIdx) return r;
       const updated = { ...r };
+      const prevAutoBank =
+        Math.abs((r.bankLevel || 0) - ((r.fsl || 0) + (r.freeBoard || 0))) <=
+        0.02;
+      const prevAutoLastBank =
+        Math.abs(
+          (r.lastBankLevel || 0) -
+            ((r.lastFsl || 0) + (r.lastFreeBoard ?? r.freeBoard ?? 0))
+        ) <= 0.02;
       if (autoKey) {
         (updated as Record<string, unknown>)[autoKey] = false;
       }
@@ -289,6 +299,27 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
           rawVal.trim().toUpperCase() || "NONE";
       } else {
         (updated as Record<string, unknown>)[key] = rawVal;
+      }
+      if (
+        prevAutoBank &&
+        (key === "fsd" ||
+          key === "freeBoard" ||
+          key === "bedLevel" ||
+          key === "fsl" ||
+          key === "slope")
+      ) {
+        updated.bankLevel = 0;
+      }
+      if (
+        isRevised &&
+        prevAutoLastBank &&
+        (key === "lastFsd" ||
+          key === "lastFreeBoard" ||
+          key === "lastBedLevel" ||
+          key === "lastFsl" ||
+          key === "lastSlope")
+      ) {
+        updated.lastBankLevel = 0;
       }
       if (isRevised) {
         if (activeSubTab === "last") updated.hasLast = true;
@@ -302,7 +333,18 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
   const addNewRow = () => {
     const rows = projectState.sheetData;
     const last = rows.length > 0 ? rows[rows.length - 1] : null;
+    const prevToLast = rows.length > 1 ? rows[rows.length - 2] : null;
     const newRD = last ? parseRD(last.rd) + 500 : 0;
+    const isDescendingProfile =
+      Boolean(last && prevToLast) &&
+      last!.bedLevel < prevToLast!.bedLevel &&
+      (last!.slope ?? 0) > 0;
+    const nextBedLevel = isDescendingProfile
+      ? roundTo(
+          last!.bedLevel - (newRD - parseRD(last!.rd)) * last!.slope,
+          3
+        )
+      : 0;
 
     const newRow: DrawingRow = {
       name: "NONE",
@@ -310,7 +352,7 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
       nsl: last ? last.nsl : 250.0,
       q: last ? last.q : isCanal ? 80.0 : 8.0,
       fsl: 0,
-      bedLevel: 0,
+      bedLevel: nextBedLevel,
       bedWidth: last ? last.bedWidth : isCanal ? 12.0 : 3.0,
       fsd: last ? last.fsd : isCanal ? 3.5 : 1.52,
       slope: last ? last.slope : isCanal ? 0.0002 : 0.000333,
@@ -318,15 +360,25 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
       sideSlope: last ? last.sideSlope : isCanal ? 1.5 : 2.0,
       freeBoard: last ? last.freeBoard : isCanal ? 2.5 : 1.5,
       bankWidth: last ? last.bankWidth : isCanal ? "30/25" : "25/20",
-      bankLevel: last ? last.bankLevel : 0,
-      isBedLevelAuto: true,
+      bankLevel: 0,
+      isBedLevelAuto: !isDescendingProfile,
       isFslAuto: true,
     };
 
     if (isRevised) {
+      const isDescendingLast =
+        Boolean(last && prevToLast) &&
+        (last!.lastBedLevel || 0) < (prevToLast!.lastBedLevel || 0) &&
+        (last!.lastSlope ?? 0) > 0;
       newRow.lastQ = last?.lastQ || 0;
       newRow.lastFsl = 0;
-      newRow.lastBedLevel = 0;
+      newRow.lastBedLevel = isDescendingLast
+        ? roundTo(
+            (last!.lastBedLevel || 0) -
+              (newRD - parseRD(last!.rd)) * (last!.lastSlope || 0),
+            3
+          )
+        : 0;
       newRow.lastBedWidth = last?.lastBedWidth || 0;
       newRow.lastFsd = last?.lastFsd || 0;
       newRow.lastSlope = last?.lastSlope || (isCanal ? 0.00025 : 0.0003);
@@ -335,9 +387,9 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
       newRow.lastBankWidth = last?.lastBankWidth || (isCanal ? "30/25" : "25/20");
       if (isCanal) {
         newRow.lastLaceyF = last?.lastLaceyF || 1.0;
-        newRow.lastBankLevel = last?.lastBankLevel || 0;
+        newRow.lastBankLevel = 0;
       }
-      newRow.isLastBedLevelAuto = true;
+      newRow.isLastBedLevelAuto = !isDescendingLast;
       newRow.isLastFslAuto = true;
       newRow.hasLast = activeSubTab === "last";
       newRow.hasProposed = activeSubTab === "proposed";
@@ -663,7 +715,7 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
 
   return (
     <>
-      <div className="no-print mx-auto max-w-[1680px] space-y-4 p-4 sm:p-5">
+      <div className="no-print mx-auto max-w-[1680px] space-y-4 p-3 sm:p-5">
         {/* Page Digital Image Header Banner */}
         <PageHeaderBanner
           badge={
@@ -814,9 +866,9 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
         )}
 
         {/* Project Title & Local JSON Controls Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5">
-          <div className="flex flex-1 flex-wrap items-center gap-3">
-            <div className="min-w-[220px] flex-1">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2.5 sm:px-4">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1 sm:min-w-[220px]">
               <label className="block text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 Drawing Title
               </label>
@@ -843,7 +895,7 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
               />
             </div>
 
-            <div className="w-36">
+            <div className="w-28 sm:w-36">
               <label className="block text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 Manning&apos;s n
               </label>
@@ -1273,10 +1325,9 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
               }}
               onMouseUp={() => setDragging(false)}
               onMouseLeave={() => setDragging(false)}
-              className={`relative flex-1 overflow-auto p-3 ${
+              className={`relative min-h-[300px] flex-1 overflow-auto p-2 sm:min-h-[480px] sm:p-3 ${
                 cadTheme === "dark" ? "bg-slate-950" : "bg-slate-200/70"
               } ${panMode ? "cursor-grab active:cursor-grabbing" : ""}`}
-              style={{ minHeight: "480px" }}
             >
               <div
                 style={{
@@ -1299,6 +1350,8 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
             </div>
           </div>
         </div>
+
+        <AdSlot slotId="bottom_banner" />
       </div>
 
       {/* Full Screen Preview Modal */}

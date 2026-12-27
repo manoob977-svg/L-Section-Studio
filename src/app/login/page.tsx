@@ -393,8 +393,15 @@ export default function LoginPage() {
         </div>
       </main>
 
-      <footer className="py-3 text-center text-[11px] text-[var(--text-muted)]">
-        Auto L-Section Studio v2.0 • Civil &amp; Irrigation Engineering Suite
+      <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 py-3 text-center text-[11px] text-[var(--text-muted)]">
+        <span>Auto L-Section Studio v2.0 • Civil &amp; Irrigation Engineering Suite</span>
+        <span className="flex flex-wrap items-center gap-3 font-semibold">
+          <Link href="/" className="hover:text-[var(--brand-primary)]">Home</Link>
+          <Link href="/about" className="hover:text-[var(--brand-primary)]">About</Link>
+          <Link href="/contact" className="hover:text-[var(--brand-primary)]">Contact</Link>
+          <Link href="/disclaimer" className="hover:text-[var(--brand-primary)]">Disclaimer</Link>
+          <Link href="/privacy-policy" className="hover:text-[var(--brand-primary)]">Privacy Policy</Link>
+        </span>
       </footer>
     </div>
   );

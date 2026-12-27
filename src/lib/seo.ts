@@ -15,7 +15,7 @@ export function getSiteUrl(): string {
   if (envUrl) {
     return envUrl.replace(/\/+$/, "");
   }
-  return "https://auto-l-section-studio.vercel.app";
+  return "https://l-section-studio.vercel.app";
 }
 
 export interface BuildMetadataOptions {

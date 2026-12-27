@@ -47,6 +47,7 @@ import type {
   SourceType,
   UnifiedSavedProject,
 } from "@/types/l-section";
+import { AdSlot } from "./AdSlot";
 import { CalPreviewGrid } from "./CalPreviewGrid";
 import { CloudProjectsModal } from "./CloudProjectsModal";
 import { DesignReachGrid } from "./DesignReachGrid";
@@ -392,7 +393,8 @@ export function IntervalCalculatorWorkspace() {
   const warningCount = issues.filter((i) => i.severity === "warning").length;
 
   return (
-    <div className="print-container mx-auto max-w-[1600px] space-y-5 p-4 sm:p-5">
+    <div className="print-container mx-auto max-w-[1600px] space-y-5 p-3 sm:p-5">
+      <AdSlot slotId="top_banner" />
       <PageHeaderBanner
         badge="INTERVAL CALCULATION & AI OCR"
         title="L-Section Interval Calculation & AI OCR Workbench"
@@ -879,6 +881,8 @@ export function IntervalCalculatorWorkspace() {
         filterCategory="interval-calc"
         onLoadProject={handleLoadCloudProject}
       />
+
+      <AdSlot slotId="bottom_banner" />
     </div>
   );
 }

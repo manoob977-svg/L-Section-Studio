@@ -3,8 +3,10 @@
 import Link from "next/link";
 import React, { Suspense } from "react";
 import { CheckCircle2 } from "lucide-react";
+import { AdSlot } from "@/components/AdSlot";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { EngineeringShell, useAccessStatus } from "@/components/EngineeringShell";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SubscriptionPaywall } from "@/components/SubscriptionPaywall";
 import { formatRemainingTime } from "@/lib/plans";
 
@@ -61,6 +63,11 @@ function PricingContent() {
         onRefreshStatus={refreshAccessStatus}
         featureLabel="All L-Section Engineering Tools"
       />
+
+      <div className="mx-auto max-w-6xl space-y-4 px-4 pb-6 sm:px-6">
+        <SiteFooter />
+        <AdSlot slotId="bottom_banner" />
+      </div>
     </div>
   );
 }

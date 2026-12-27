@@ -69,6 +69,20 @@
   font-variant-numeric: tabular-nums;
 }
 
+@keyframes whatsappFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+.whatsapp-float-anim {
+  animation: whatsappFloat 2.4s ease-in-out infinite;
+}
+
 /* Subtle engineering blueprint grid background for hero banners */
 .cad-grid-bg {
   background-image:

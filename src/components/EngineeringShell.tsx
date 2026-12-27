@@ -16,9 +16,12 @@ import {
   Droplets,
   LayoutDashboard,
   Lock,
+  LogIn,
   LogOut,
   Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
   ShieldCheck,
   Stamp,
@@ -87,10 +90,12 @@ export function EngineeringShell({
   const [authChecked, setAuthChecked] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [canalOpen, setCanalOpen] = useState(true);
   const [drainOpen, setDrainOpen] = useState(true);
 
   const ACCESS_CACHE_KEY = "als_access_cache_v1";
+  const SIDEBAR_PREF_KEY = "als_sidebar_open_v1";
 
   const refreshAccessStatus = useCallback(async () => {
     try {
@@ -138,6 +143,10 @@ export function EngineeringShell({
 
   useEffect(() => {
     setTheme(getStoredUiTheme());
+    try {
+      const savedSidebar = sessionStorage.getItem(SIDEBAR_PREF_KEY);
+      if (savedSidebar === "0") setDesktopSidebarOpen(false);
+    } catch {}
     // Instant hydration from sessionStorage so page clicks open with 0ms wait
     try {
       const raw = sessionStorage.getItem(ACCESS_CACHE_KEY);
@@ -176,7 +185,17 @@ export function EngineeringShell({
     router.replace("/login");
   };
 
-  if (!authChecked) {
+  const toggleDesktopSidebar = () => {
+    setDesktopSidebarOpen((prev) => {
+      const next = !prev;
+      try {
+        sessionStorage.setItem(SIDEBAR_PREF_KEY, next ? "1" : "0");
+      } catch {}
+      return next;
+    });
+  };
+
+  if (!authChecked && !allowPublicView) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         <div className="flex flex-col items-center gap-3">
@@ -217,9 +236,11 @@ export function EngineeringShell({
         </div>
 
         <Link
-          href="/dashboard"
+          href={accessStatus.authenticated ? "/dashboard" : "/"}
           onClick={() => setMobileNavOpen(false)}
-          className={navLinkClass(pathname === "/dashboard")}
+          className={navLinkClass(
+            pathname === "/dashboard" || pathname === "/"
+          )}
         >
           <span className="flex items-center gap-2.5">
             <LayoutDashboard className="h-4 w-4" />
@@ -386,51 +407,71 @@ export function EngineeringShell({
 
       {/* Sidebar Bottom Session & License Status */}
       <div className="mt-4 space-y-2">
-        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 text-xs">
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)] truncate">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-500" />
-              <span className="truncate">{accessStatus.userName}</span>
-            </span>
-            {accessStatus.isAdmin && (
-              <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-400">
-                Admin
+        {accessStatus.authenticated ? (
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)] truncate">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-500" />
+                <span className="truncate">{accessStatus.userName}</span>
               </span>
-            )}
-          </div>
-          <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
-            {accessStatus.userEmail}
-          </p>
-
-          {!accessStatus.isAdmin && (
-            <div className="mt-2">
-              {accessStatus.subscription ? (
-                <div className="rounded-lg bg-[var(--ok-bg)] px-2 py-1 text-[10px] font-bold text-[var(--ok-fg)]">
-                  {accessStatus.subscription.plan_name} •{" "}
-                  {formatRemainingTime(accessStatus.subscription.expires_at)}
-                </div>
-              ) : (
-                <Link
-                  href="/pricing"
-                  className="block rounded-lg bg-amber-500/15 px-2 py-1 text-center text-[10px] font-bold text-amber-400 hover:bg-amber-500/25"
-                >
-                  {accessStatus.latestRequest?.status === "pending"
-                    ? "Payment Pending Approval"
-                    : "Activate Paid Plan →"}
-                </Link>
+              {accessStatus.isAdmin && (
+                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-400">
+                  Admin
+                </span>
               )}
             </div>
-          )}
+            <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">
+              {accessStatus.userEmail}
+            </p>
 
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-muted)] transition hover:border-red-400/50 hover:text-red-500"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span>Sign Out</span>
-          </button>
-        </div>
+            {!accessStatus.isAdmin && (
+              <div className="mt-2">
+                {accessStatus.subscription ? (
+                  <div className="rounded-lg bg-[var(--ok-bg)] px-2 py-1 text-[10px] font-bold text-[var(--ok-fg)]">
+                    {accessStatus.subscription.plan_name} •{" "}
+                    {formatRemainingTime(accessStatus.subscription.expires_at)}
+                  </div>
+                ) : (
+                  <Link
+                    href="/pricing"
+                    onClick={() => setMobileNavOpen(false)}
+                    className="block rounded-lg bg-amber-500/15 px-2 py-1 text-center text-[10px] font-bold text-amber-500 hover:bg-amber-500/25"
+                  >
+                    {accessStatus.latestRequest?.status === "pending"
+                      ? "Payment Pending Approval"
+                      : "Activate Paid Plan →"}
+                  </Link>
+                )}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-muted)] transition hover:border-red-400/50 hover:text-red-500"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Sign Out</span>
+            </button>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 text-xs">
+            <p className="font-semibold text-[var(--text-primary)]">
+              Engineer Portal
+            </p>
+            <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+              Sign in with Gmail to save projects &amp; activate CAD access.
+            </p>
+            <Link
+              href="/login"
+              onClick={() => setMobileNavOpen(false)}
+              className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-2.5 py-2 text-xs font-bold text-white hover:bg-[var(--brand-hover)]"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              <span>Sign In with Gmail</span>
+            </Link>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -439,16 +480,19 @@ export function EngineeringShell({
 
   return (
     <AccessContext.Provider value={{ accessStatus, refreshAccessStatus }}>
-      <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <div className="flex min-h-screen flex-col overflow-x-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         {/* Top Engineering Header */}
         <header className="no-print sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-md">
-          <div className="flex h-14 items-center justify-between px-4">
-            <div className="flex items-center gap-3">
+          <div className="flex h-14 items-center justify-between gap-2 px-3 sm:px-4">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              {/* Mobile Sidebar Toggle */}
               <button
                 type="button"
                 onClick={() => setMobileNavOpen((p) => !p)}
-                className="rounded-lg border border-[var(--border-hairline)] p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] lg:hidden"
-                aria-label="Toggle Menu"
+                className="shrink-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1.5 text-[var(--text-primary)] hover:bg-[var(--bg-muted)] lg:hidden"
+                aria-label="Toggle Left Sidebar"
+                aria-expanded={mobileNavOpen}
+                title="Show / Hide Left Toolbar"
               >
                 {mobileNavOpen ? (
                   <X className="h-4 w-4" />
@@ -457,17 +501,40 @@ export function EngineeringShell({
                 )}
               </button>
 
-              <Link href="/dashboard" className="flex items-center gap-2.5">
+              {/* Desktop / Laptop Sidebar Toggle */}
+              <button
+                type="button"
+                onClick={toggleDesktopSidebar}
+                className="hidden shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-muted)] lg:inline-flex"
+                aria-label="Toggle Left Sidebar"
+                aria-expanded={desktopSidebarOpen}
+                title={
+                  desktopSidebarOpen
+                    ? "Hide Left Toolbar"
+                    : "Show Left Toolbar"
+                }
+              >
+                {desktopSidebarOpen ? (
+                  <PanelLeftClose className="h-4 w-4 text-[var(--brand-primary)]" />
+                ) : (
+                  <PanelLeftOpen className="h-4 w-4 text-[var(--brand-primary)]" />
+                )}
+              </button>
+
+              <Link
+                href={accessStatus.authenticated ? "/dashboard" : "/"}
+                className="flex min-w-0 items-center gap-2"
+              >
                 <img
                   src="/ia-logo.png"
                   alt="Auto L-Section Studio"
                   width={36}
                   height={36}
-                  className="h-9 w-9 rounded-lg object-contain"
+                  className="h-8 w-8 shrink-0 rounded-lg object-contain sm:h-9 sm:w-9"
                 />
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold tracking-tight text-[var(--text-primary)] sm:text-base">
+                    <span className="truncate text-sm font-bold tracking-tight text-[var(--text-primary)] sm:text-base">
                       Auto L-Section Studio
                     </span>
                     <span className="hidden rounded-full border border-[var(--brand-primary)]/30 bg-[var(--brand-primary)]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--brand-primary)] sm:inline-block">
@@ -481,7 +548,7 @@ export function EngineeringShell({
               </Link>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               {!accessStatus.isAdmin && !accessStatus.hasActiveAccess && (
                 <Link
                   href="/pricing"
@@ -502,7 +569,7 @@ export function EngineeringShell({
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-muted)]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-muted)] sm:px-2.5"
                 title="Toggle Light / Dark Mode"
               >
                 {theme === "dark" ? (
@@ -515,33 +582,47 @@ export function EngineeringShell({
                 </span>
               </button>
 
-              <div className="hidden items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs sm:flex">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                <span className="font-semibold text-[var(--text-primary)]">
-                  {accessStatus.userName}
-                </span>
-              </div>
+              {accessStatus.authenticated ? (
+                <>
+                  <div className="hidden items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs sm:flex">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                    <span className="font-semibold text-[var(--text-primary)]">
+                      {accessStatus.userName}
+                    </span>
+                  </div>
 
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-muted)] transition hover:border-red-400/50 hover:text-red-500"
-                title="Sign Out"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">Logout</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1.5 text-xs font-semibold text-[var(--text-muted)] transition hover:border-red-400/50 hover:text-red-500 sm:px-2.5"
+                    title="Sign Out"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span className="hidden md:inline">Logout</span>
+                  </button>
+                </>
+              ) : (
+                <Link
+                  href="/login"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[var(--brand-hover)]"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>Sign In</span>
+                </Link>
+              )}
             </div>
           </div>
         </header>
 
         <div className="flex flex-1">
-          {/* Desktop Sidebar */}
-          <aside className="no-print hidden w-60 shrink-0 border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] lg:block">
-            <div className="sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto">
-              {sidebarContent}
-            </div>
-          </aside>
+          {/* Desktop Sidebar (Show / Hide on click) */}
+          {desktopSidebarOpen && (
+            <aside className="no-print hidden w-60 shrink-0 border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] lg:block">
+              <div className="sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto">
+                {sidebarContent}
+              </div>
+            </aside>
+          )}
 
           {/* Mobile Drawer */}
           {mobileNavOpen && (

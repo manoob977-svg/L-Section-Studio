@@ -11,6 +11,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: number;
   }> = [
     { path: "/", changeFrequency: "weekly", priority: 1.0 },
+    { path: "/about", changeFrequency: "monthly", priority: 0.8 },
+    { path: "/contact", changeFrequency: "monthly", priority: 0.75 },
+    { path: "/disclaimer", changeFrequency: "monthly", priority: 0.6 },
+    { path: "/privacy-policy", changeFrequency: "monthly", priority: 0.6 },
     { path: "/pricing", changeFrequency: "weekly", priority: 0.9 },
     { path: "/calculator", changeFrequency: "weekly", priority: 0.9 },
     { path: "/canal", changeFrequency: "weekly", priority: 0.85 },

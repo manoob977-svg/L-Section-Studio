@@ -418,6 +418,12 @@ export function calculateDrawingEquations(
     first.lastFsl = first.isLastFslAuto
       ? roundTo((first.lastBedLevel || 0) + (first.lastFsd || 0), 3)
       : Number(first.lastFsl) || 0;
+    if (!first.lastBankLevel && (first.lastFsl || 0) > 0) {
+      first.lastBankLevel = roundTo(
+        (first.lastFsl || 0) + (first.lastFreeBoard ?? first.freeBoard ?? 0),
+        2
+      );
+    }
   }
 
   for (let i = 1; i < next.length; i += 1) {
@@ -470,6 +476,12 @@ export function calculateDrawingEquations(
       row.lastFsl = row.isLastFslAuto
         ? roundTo((row.lastBedLevel || 0) + (row.lastFsd || 0), 3)
         : Number(row.lastFsl) || 0;
+      if (!row.lastBankLevel && (row.lastFsl || 0) > 0) {
+        row.lastBankLevel = roundTo(
+          (row.lastFsl || 0) + (row.lastFreeBoard ?? row.freeBoard ?? 0),
+          2
+        );
+      }
     }
   }
 
