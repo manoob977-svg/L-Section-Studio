@@ -6,7 +6,7 @@ import { useUiTheme } from "@/lib/use-ui-theme";
 import { Breadcrumbs, type BreadcrumbItem } from "./Breadcrumbs";
 
 interface PageHeaderBannerProps {
-  badge: string;
+  badge?: string;
   title: string;
   subtitle: string;
   imageSrc: string;
@@ -37,10 +37,12 @@ export function PageHeaderBanner({
               <Breadcrumbs items={breadcrumbs} />
             </div>
           )}
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--brand-primary)]/30 bg-[var(--brand-primary)]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[var(--brand-primary)]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand-primary)]" />
-            {badge}
-          </span>
+          {badge && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--brand-primary)]/30 bg-[var(--brand-primary)]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[var(--brand-primary)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand-primary)]" />
+              {badge}
+            </span>
+          )}
           <h1 className="mt-2 text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
             {title}
           </h1>
@@ -65,7 +67,7 @@ export function PageHeaderBanner({
               decoding="async"
               className="h-full w-full object-cover"
             />
-            {!isLight && (
+            {!isLight && badge && (
               <>
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent" />
                 <div className="pointer-events-none absolute bottom-2 left-2.5 rounded-md bg-slate-950/75 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-cyan-300 backdrop-blur-xs">

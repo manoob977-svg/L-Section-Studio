@@ -83,9 +83,8 @@ export function DashboardConsoleView({
       {/* Ad Slot 1: Responsive Leaderboard (728x90 Desktop / 320x50 Mobile) */}
       <AdSlot slotId="top_banner" />
 
-      {/* Main Dashboard Digital Engineering Banner (Image 2 Layout) */}
+      {/* Main Dashboard Digital Engineering Banner */}
       <PageHeaderBanner
-        badge="ENGINEERING COMMAND DASHBOARD"
         title="Unified Canal & Drain L-Section Engineering Console"
         subtitle="Select an engineering module below to draft New or Revised Canal & Drain L-Sections, run station-by-station Interval Calculations with AI OCR, configure Title Block Stamps & Seals, or calibrate Hydraulic Constants."
         imageSrc="/images/dashboard-banner.webp"
@@ -97,31 +96,6 @@ export function DashboardConsoleView({
                 { label: "Home", href: "/" },
                 { label: "Dashboard", href: "/dashboard" },
               ]
-        }
-        actions={
-          <>
-            <Link
-              href="/canal?mode=new"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-3.5 py-2 text-xs font-bold text-white hover:bg-[var(--brand-hover)]"
-            >
-              <Waves className="h-3.5 w-3.5" />
-              Quick Start: Canal
-            </Link>
-            <Link
-              href="/drain?mode=new"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
-            >
-              <Droplets className="h-3.5 w-3.5 text-teal-500" />
-              Quick Start: Drain
-            </Link>
-            <Link
-              href="/calculator"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
-            >
-              <Calculator className="h-3.5 w-3.5 text-sky-500" />
-              Interval Calculator
-            </Link>
-          </>
         }
       />
 

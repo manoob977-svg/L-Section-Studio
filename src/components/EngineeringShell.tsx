@@ -549,16 +549,6 @@ export function EngineeringShell({
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              {!accessStatus.isAdmin && !accessStatus.hasActiveAccess && (
-                <Link
-                  href="/pricing"
-                  className="hidden items-center gap-1.5 rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-amber-700 sm:inline-flex"
-                >
-                  <Crown className="h-3.5 w-3.5" />
-                  <span>Buy Access Plan</span>
-                </Link>
-              )}
-
               {accessStatus.subscription && !accessStatus.isAdmin && (
                 <span className="hidden items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-[var(--ok-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--ok-fg)] md:inline-flex">
                   <Crown className="h-3.5 w-3.5" />
