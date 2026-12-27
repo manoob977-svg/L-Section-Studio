@@ -1,0 +1,175 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --bg-canvas: #f1f5f7;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f7fafb;
+  --bg-muted: #e8eff3;
+  --text-primary: #0f1f28;
+  --text-muted: #526977;
+  --border-hairline: #d1dde3;
+
+  --brand-primary: #0d7a72;
+  --brand-hover: #0a5e58;
+  --accent-info: #0284c7;
+
+  --design-header-bg: #156356;
+  --design-header-border: #104d43;
+  --cal-header-bg: #1b2a3b;
+  --cal-header-border: #2b3f56;
+
+  --milestone-fg: #b91c1c;
+  --milestone-bg: #fef2f2;
+  --milestone-border: #dc2626;
+  --ok-fg: #15803d;
+  --ok-bg: #f0fdf4;
+  --warn-fg: #b45309;
+  --warn-bg: #fffbeb;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --bg-canvas: #080f18;
+  --bg-surface: #0f1924;
+  --bg-subtle: #13212f;
+  --bg-muted: #18293a;
+  --text-primary: #e6eff4;
+  --text-muted: #8ea5b5;
+  --border-hairline: #213447;
+
+  --brand-primary: #0d9488;
+  --brand-hover: #14b8a6;
+  --accent-info: #38bdf8;
+
+  --design-header-bg: #135349;
+  --design-header-border: #0e4139;
+  --cal-header-bg: #192636;
+  --cal-header-border: #273c54;
+
+  --milestone-fg: #fca5a5;
+  --milestone-bg: rgba(185, 28, 28, 0.18);
+  --milestone-border: #ef4444;
+  --ok-fg: #86efac;
+  --ok-bg: rgba(21, 128, 61, 0.18);
+  --warn-fg: #fcd34d;
+  --warn-bg: rgba(180, 83, 9, 0.22);
+}
+
+@layer base {
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle engineering blueprint grid background for hero banners */
+.cad-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(13, 148, 136, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(13, 148, 136, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.35);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.55);
+}
+
+@media print {
+  @page {
+    size: A3 landscape;
+    margin: 6mm;
+  }
+
+  :root,
+  :root.dark {
+    --bg-canvas: #ffffff;
+    --bg-surface: #ffffff;
+    --text-primary: #000000;
+    --text-muted: #475569;
+    --border-hairline: #94a3b8;
+    --cal-header-bg: #1d2b3a;
+    --milestone-fg: #b91c1c;
+    --milestone-bg: #fef2f2;
+    --milestone-border: #dc2626;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .cad-print-page {
+    page-break-after: always;
+    break-after: page;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cad-print-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .print-container {
+    width: 100% !important;
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .print-table-wrapper {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  table.cal-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9pt;
+  }
+
+  table.cal-print-table thead {
+    display: table-header-group;
+  }
+
+  table.cal-print-table th,
+  table.cal-print-table td {
+    border: 1px solid #94a3b8 !important;
+    padding: 3px 6px !important;
+  }
+
+  table.cal-print-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
