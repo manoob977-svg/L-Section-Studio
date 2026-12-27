@@ -36,6 +36,7 @@ import {
   signOutEverywhere,
 } from "@/lib/storage";
 import type { AccessStatusResponse } from "@/types/l-section";
+import { AdSlot } from "./AdSlot";
 import { SubscriptionPaywall } from "./SubscriptionPaywall";
 
 const AccessContext = createContext<{
@@ -229,7 +230,7 @@ export function EngineeringShell({
   const locked = !accessStatus.hasActiveAccess;
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between p-3">
+    <div className="flex flex-col gap-4 p-3">
       <div className="space-y-1.5">
         <div className="px-2 pb-2 text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)]">
           Engineering Modules
@@ -472,6 +473,11 @@ export function EngineeringShell({
             </Link>
           </div>
         )}
+
+        {/* Sidebar Vertical Skyscraper Ad (160x600 Desktop) */}
+        <div className="hidden justify-center pt-1 lg:flex">
+          <AdSlot slotId="sidebar_skyscraper" />
+        </div>
       </div>
     </div>
   );

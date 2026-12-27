@@ -1,4 +1,8 @@
-export type AdSlotId = "top_banner" | "mid_rectangle" | "bottom_banner";
+export type AdSlotId =
+  | "top_banner"
+  | "mid_rectangle"
+  | "bottom_banner"
+  | "sidebar_skyscraper";
 
 export interface AdSlotSpec {
   id: AdSlotId;
@@ -66,5 +70,13 @@ export const ADSTERRA_SLOTS: Record<AdSlotId, AdSlotSpec> = {
     mobileSize: { width: 320, height: 50, name: "Mobile Banner 320×50" },
     desktopHtml: ADSTERRA_728X90,
     mobileHtml: ADSTERRA_320X50,
+  },
+  sidebar_skyscraper: {
+    id: "sidebar_skyscraper",
+    label: "Sidebar Skyscraper Ad Slot",
+    desktopSize: { width: 160, height: 600, name: "Wide Skyscraper 160×600" },
+    mobileSize: { width: 160, height: 600, name: "Wide Skyscraper 160×600" },
+    desktopHtml: null,
+    mobileHtml: null,
   },
 };

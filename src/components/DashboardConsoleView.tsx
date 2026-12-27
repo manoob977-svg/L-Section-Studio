@@ -1,19 +1,15 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   Calculator,
   CheckCircle2,
   Clock,
-  Cloud,
   Droplets,
-  FileCode,
-  FileSpreadsheet,
   GitBranch,
   HelpCircle,
-  Layers,
   Settings,
   Sparkles,
   Stamp,
@@ -25,9 +21,7 @@ import { PageHeaderBanner } from "@/components/PageHeaderBanner";
 import { SiteFooter } from "@/components/SiteFooter";
 import { formatRemainingTime, PAID_PLANS } from "@/lib/plans";
 import { getThemeImageSrc } from "@/lib/storage";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { useUiTheme } from "@/lib/use-ui-theme";
-import type { UnifiedSavedProject } from "@/types/l-section";
 
 const ENGINEERING_FAQS = [
   {
@@ -65,18 +59,6 @@ export function DashboardConsoleView({
   const { accessStatus } = useAccessStatus();
   const theme = useUiTheme();
   const isLight = theme === "light";
-  const [recentProjects, setRecentProjects] = useState<UnifiedSavedProject[]>(
-    []
-  );
-  const supabaseReady = isSupabaseConfigured();
-
-  useEffect(() => {
-    if (!supabaseReady || !accessStatus.authenticated) return;
-    fetch("/api/projects")
-      .then((r) => (r.ok ? r.json() : { projects: [] }))
-      .then((data) => setRecentProjects((data.projects ?? []).slice(0, 4)))
-      .catch(() => {});
-  }, [supabaseReady, accessStatus.authenticated]);
 
   return (
     <div className="mx-auto max-w-[1520px] space-y-5 p-3 sm:space-y-6 sm:p-6">
@@ -483,81 +465,13 @@ export function DashboardConsoleView({
           </div>
         </div>
 
-        {/* BOX 6: SUPABASE CLOUD PROJECTS & CAPABILITIES SUMMARY */}
-        <div className="flex flex-col justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-sm">
-          <div>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="rounded-lg bg-[var(--brand-primary)]/15 p-2 text-[var(--brand-primary)]">
-                  <Cloud className="h-4 w-4" />
-                </span>
-                <div>
-                  <h2 className="text-sm font-bold text-[var(--text-primary)]">
-                    Cloud &amp; CAD Exports
-                  </h2>
-                  <p className="text-[11px] text-[var(--text-muted)]">
-                    {supabaseReady
-                      ? "Supabase Connected"
-                      : "Local Mode (Supabase Ready)"}
-                  </p>
-                </div>
-              </div>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                  supabaseReady
-                    ? "bg-[var(--ok-bg)] text-[var(--ok-fg)]"
-                    : "bg-[var(--warn-bg)] text-[var(--warn-fg)]"
-                }`}
-              >
-                {supabaseReady ? "Online" : "Local"}
-              </span>
-            </div>
-
-            {recentProjects.length > 0 ? (
-              <div className="mt-4 space-y-2">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  Recent Cloud Projects
-                </p>
-                {recentProjects.map((p) => (
-                  <Link
-                    key={p.id}
-                    href={
-                      p.category === "interval-calc"
-                        ? "/calculator"
-                        : p.category.includes("canal")
-                          ? `/canal?mode=${p.category.includes("revised") ? "revised" : "new"}`
-                          : `/drain?mode=${p.category.includes("revised") ? "revised" : "new"}`
-                    }
-                    className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-xs hover:bg-[var(--bg-muted)]"
-                  >
-                    <span className="truncate font-semibold text-[var(--text-primary)]">
-                      {p.title}
-                    </span>
-                    <span className="ml-2 shrink-0 text-[10px] uppercase text-[var(--brand-primary)]">
-                      {p.category}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <div className="mt-4 space-y-2.5 text-xs text-[var(--text-muted)]">
-                <div className="flex items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-2.5">
-                  <FileCode className="h-4 w-4 shrink-0 text-emerald-500" />
-                  <span>Multi-sheet AutoCAD DXF Layer Export</span>
-                </div>
-                <div className="flex items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-2.5">
-                  <FileSpreadsheet className="h-4 w-4 shrink-0 text-sky-500" />
-                  <span>Excel Copy-Paste &amp; Formatted .XLSX</span>
-                </div>
-                <div className="flex items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-2.5">
-                  <Layers className="h-4 w-4 shrink-0 text-amber-500" />
-                  <span>A3 Landscape CAD &amp; A4/Legal Cal PDF</span>
-                </div>
-              </div>
-            )}
+        {/* BOX 6: 300x250 AD UNIT + OFFICIAL SOCIAL CHANNELS */}
+        <div className="flex flex-col items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 shadow-sm">
+          <div className="flex flex-1 items-center justify-center w-full">
+            <AdSlot slotId="mid_rectangle" />
           </div>
 
-          <div className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2">
+          <div className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2">
             <a
               href="https://www.youtube.com/@irfansbe"
               target="_blank"
@@ -626,10 +540,7 @@ export function DashboardConsoleView({
         </div>
       </div>
 
-      {/* Ad Slot 2: In-Content Medium Rectangle (300x250 Mobile + Laptop) */}
-      <AdSlot slotId="mid_rectangle" />
-
-      {/* Extended Public SEO Sections (Pricing, Author Bio, FAQ, Footer) on Homepage */}
+      {/* Extended Public SEO Sections (Pricing & FAQ) on Homepage */}
       {showExtendedSections && (
         <div className="space-y-6 pt-2">
           {/* PKR Packages */}
@@ -716,11 +627,11 @@ export function DashboardConsoleView({
         </div>
       )}
 
-      {/* Site Footer: Brand Left + Home, About, Contact, Disclaimer, Privacy Policy Right */}
-      <SiteFooter />
-
       {/* Ad Slot 3: Bottom Leaderboard (728x90 Desktop / 320x50 Mobile) */}
       <AdSlot slotId="bottom_banner" />
+
+      {/* Site Footer: Copyright Left + Home, About, Contact, Disclaimer, Privacy Policy Right */}
+      <SiteFooter />
     </div>
   );
 }
