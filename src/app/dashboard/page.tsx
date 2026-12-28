@@ -7,7 +7,7 @@ import { EngineeringShell } from "@/components/EngineeringShell";
 export default function DashboardPage() {
   return (
     <Suspense fallback={<div className="p-8 text-sm">Loading dashboard...</div>}>
-      <EngineeringShell>
+      <EngineeringShell allowPublicView>
         <DashboardConsoleView />
       </EngineeringShell>
     </Suspense>

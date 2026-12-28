@@ -12,7 +12,7 @@ import {
   Sliders,
   Sun,
 } from "lucide-react";
-import { EngineeringShell } from "@/components/EngineeringShell";
+import { EngineeringShell, useAccessStatus } from "@/components/EngineeringShell";
 import { PageHeaderBanner } from "@/components/PageHeaderBanner";
 import {
   getStoredCadTheme,
@@ -25,6 +25,7 @@ import {
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 
 function SettingsContent() {
+  const { accessStatus } = useAccessStatus();
   const [manningCanal, setManningCanal] = useState(0.02);
   const [manningDrain, setManningDrain] = useState(0.03);
   const [uiTheme, setUiTheme] = useState<"light" | "dark">("light");
@@ -38,7 +39,7 @@ function SettingsContent() {
     setManningDrain(getStoredManningN("drain"));
     setUiTheme(getStoredUiTheme());
     setCadTheme(getStoredCadTheme());
-    if (!supabaseReady) return;
+    if (!supabaseReady || !accessStatus.authenticated) return;
     fetch("/api/settings", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -58,7 +59,7 @@ function SettingsContent() {
         }
       })
       .catch(() => {});
-  }, [supabaseReady]);
+  }, [supabaseReady, accessStatus.authenticated]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -80,6 +81,10 @@ function SettingsContent() {
   const handleSyncCloud = async () => {
     if (!supabaseReady) {
       showToast("Saved locally! Configure Supabase keys to sync to Cloud.");
+      return;
+    }
+    if (!accessStatus.authenticated) {
+      showToast("Saved locally! Sign in with Gmail to sync settings to Cloud.");
       return;
     }
     setSyncing(true);
@@ -373,7 +378,7 @@ function SettingsContent() {
 export default function SettingsPage() {
   return (
     <Suspense fallback={<div className="p-8 text-sm">Loading Settings...</div>}>
-      <EngineeringShell>
+      <EngineeringShell allowPublicView>
         <SettingsContent />
       </EngineeringShell>
     </Suspense>

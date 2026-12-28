@@ -7,7 +7,7 @@ import { EngineeringShell } from "@/components/EngineeringShell";
 export default function DrainPage() {
   return (
     <Suspense fallback={<div className="p-8 text-sm">Loading Drain Studio...</div>}>
-      <EngineeringShell requirePaidPlan featureLabel="Drain L-Section CAD Studio">
+      <EngineeringShell allowPublicView requirePaidPlan featureLabel="Drain L-Section CAD Studio">
         <CadDrawingStudio domain="drain" />
       </EngineeringShell>
     </Suspense>

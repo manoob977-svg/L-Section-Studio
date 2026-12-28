@@ -30,27 +30,45 @@ export const metadata: Metadata = buildPageMetadata({
 
 const HOMEPAGE_FAQS = [
   {
-    question:
-      "What does Auto L-Section Studio calculate and export for Canals & Drains?",
+    question: "1. What is canal L-section design software?",
     answer:
-      "Auto L-Section Studio generates contract-grade New and Revised longitudinal sections for Main Canals, Branch Canals, Distributaries, and Surface Drains with Bed Level, Full Supply Level (FSL), Bank Level, Manning's Velocity, Lacey's 'f', NSL terrain profiles, multi-layer AutoCAD .DXF export, 2-sheet formatted Excel (.XLSX), and A3/Plotter PDF drawings.",
+      "Canal L-section design software helps engineers prepare longitudinal section drawings of irrigation canals using survey levels, reduced distances, bed levels, and other engineering data.",
+  },
+  {
+    question: "2. How can I create a canal L-section online?",
+    answer:
+      "Open the Canal L-Section module, enter or import your engineering data, configure the drawing settings, and prepare your longitudinal section using the available design tools.",
   },
   {
     question:
-      "How does the RD Interval Calculator handle odd reach boundaries?",
+      "3. What is the difference between a canal L-section and a drain L-section?",
     answer:
-      "The Interval Calculator supports 100, 250, 500, and 1000 ft (or custom) RD intervals, preserves odd reach boundaries (such as RD 11+400 or 13+884) in red-bold milestones, snaps subsequent stations to clean interval multiples, and pushes calculated stations directly to the Canal or Drain CAD Drawing Studio.",
+      "A canal L-section represents the longitudinal profile of an irrigation canal, while a drain L-section represents the longitudinal profile of a drainage channel.",
   },
   {
-    question:
-      "Can I extract L-Section tables from scanned PDFs or photos using AI OCR?",
+    question: "4. What is RD interval calculation in civil engineering?",
     answer:
-      "Yes. Upload a PDF, JPEG, PNG, or WEBP design table in the Interval Calculator to extract reaches automatically with confidence scoring, review any low-confidence cells highlighted in amber, and export immediately to Excel, PDF, or CAD.",
+      "RD interval calculation is used to organize station distances along a canal, drain, road, or other engineering alignment.",
   },
   {
-    question: "How can engineers activate paid access packages in PKR?",
+    question: "5. Can I extract engineering data from scanned PDF drawings?",
     answer:
-      "Sign in with Gmail or Email, select a 1 Day (Rs. 5,000), 3 Days (Rs. 12,000), or 5 Days (Rs. 20,000) package on the Pricing page, pay via Raast ID or JazzCash, and submit your Transaction ID (TID) for fast admin verification.",
+      "The AI OCR feature helps extract supported engineering data from scanned documents and images. Extracted values should be checked before use.",
+  },
+  {
+    question: "6. Who can use Auto L-Section Studio?",
+    answer:
+      "Irrigation engineers, civil engineers, surveyors, consultants, contractors, and engineering students can use the platform.",
+  },
+  {
+    question: "7. Does Auto L-Section Studio support new and revised L-sections?",
+    answer:
+      "Yes. Separate modules are provided for new and revised canal and drain L-sections.",
+  },
+  {
+    question: "8. How can I purchase an access plan?",
+    answer:
+      "Select your preferred plan, follow the displayed Raast ID or JazzCash payment instructions, and submit the required transaction information for verification.",
   },
 ];
 

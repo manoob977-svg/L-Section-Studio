@@ -7,7 +7,7 @@ import { IntervalCalculatorWorkspace } from "@/components/IntervalCalculatorWork
 export default function CalculatorPage() {
   return (
     <Suspense fallback={<div className="p-8 text-sm">Loading Interval Calculator...</div>}>
-      <EngineeringShell>
+      <EngineeringShell allowPublicView>
         <IntervalCalculatorWorkspace />
       </EngineeringShell>
     </Suspense>

@@ -1,11 +1,12 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   Calculator,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Droplets,
   GitBranch,
@@ -25,27 +26,45 @@ import { useUiTheme } from "@/lib/use-ui-theme";
 
 const ENGINEERING_FAQS = [
   {
-    question:
-      "What does Auto L-Section Studio calculate and export for Canals & Drains?",
+    question: "1. What is canal L-section design software?",
     answer:
-      "Auto L-Section Studio generates contract-grade New and Revised longitudinal sections for Main Canals, Branch Canals, Distributaries, and Surface Drains with Bed Level, Full Supply Level (FSL), Bank Level, Manning's Velocity, Lacey's 'f', NSL terrain profiles, multi-layer AutoCAD .DXF export, 2-sheet formatted Excel (.XLSX), and A3/Plotter PDF drawings.",
+      "Canal L-section design software helps engineers prepare longitudinal section drawings of irrigation canals using survey levels, reduced distances, bed levels, and other engineering data.",
+  },
+  {
+    question: "2. How can I create a canal L-section online?",
+    answer:
+      "Open the Canal L-Section module, enter or import your engineering data, configure the drawing settings, and prepare your longitudinal section using the available design tools.",
   },
   {
     question:
-      "How does the RD Interval Calculator handle odd reach boundaries?",
+      "3. What is the difference between a canal L-section and a drain L-section?",
     answer:
-      "The Interval Calculator supports 100, 250, 500, and 1000 ft (or custom) RD intervals, preserves odd reach boundaries (such as RD 11+400 or 13+884) in red-bold milestones, snaps subsequent stations to clean interval multiples, and pushes calculated stations directly to the Canal or Drain CAD Drawing Studio.",
+      "A canal L-section represents the longitudinal profile of an irrigation canal, while a drain L-section represents the longitudinal profile of a drainage channel.",
   },
   {
-    question:
-      "Can I extract L-Section tables from scanned PDFs or photos using AI OCR?",
+    question: "4. What is RD interval calculation in civil engineering?",
     answer:
-      "Yes. Upload a PDF, JPEG, PNG, or WEBP design table in the Interval Calculator to extract reaches automatically with confidence scoring, review any low-confidence cells highlighted in amber, and export immediately to Excel, PDF, or CAD.",
+      "RD interval calculation is used to organize station distances along a canal, drain, road, or other engineering alignment.",
   },
   {
-    question: "How can engineers activate paid access packages in PKR?",
+    question: "5. Can I extract engineering data from scanned PDF drawings?",
     answer:
-      "Sign in with Gmail or Email, select a 1 Day (Rs. 5,000), 3 Days (Rs. 12,000), or 5 Days (Rs. 20,000) package on the Pricing page, pay via Raast ID or JazzCash, and submit your Transaction ID (TID) for fast admin verification.",
+      "The AI OCR feature helps extract supported engineering data from scanned documents and images. Extracted values should be checked before use.",
+  },
+  {
+    question: "6. Who can use Auto L-Section Studio?",
+    answer:
+      "Irrigation engineers, civil engineers, surveyors, consultants, contractors, and engineering students can use the platform.",
+  },
+  {
+    question: "7. Does Auto L-Section Studio support new and revised L-sections?",
+    answer:
+      "Yes. Separate modules are provided for new and revised canal and drain L-sections.",
+  },
+  {
+    question: "8. How can I purchase an access plan?",
+    answer:
+      "Select your preferred plan, follow the displayed Raast ID or JazzCash payment instructions, and submit the required transaction information for verification.",
   },
 ];
 
@@ -59,6 +78,27 @@ export function DashboardConsoleView({
   const { accessStatus } = useAccessStatus();
   const theme = useUiTheme();
   const isLight = theme === "light";
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
+  const faqCardRefs = useRef<Array<HTMLDivElement | null>>([]);
+
+  useEffect(() => {
+    if (openFaqIndex === null) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      const activeCard = faqCardRefs.current[openFaqIndex];
+      if (!activeCard || !activeCard.contains(event.target as Node)) {
+        setOpenFaqIndex(null);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenFaqIndex(null);
+    };
+    document.addEventListener("click", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("click", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openFaqIndex]);
 
   return (
     <div className="mx-auto max-w-[1520px] space-y-5 p-3 sm:space-y-6 sm:p-6">
@@ -201,31 +241,44 @@ export function DashboardConsoleView({
           </div>
 
           <div className="flex flex-1 flex-col justify-between p-4">
-            <div>
-              {isLight && (
-                <h2 className="mb-1 text-sm font-bold text-[var(--text-primary)]">
-                  Canal L-Section CAD Studio
-                </h2>
-              )}
+            <div className="space-y-2">
+              <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                Canal L-Section Design Software
+              </h2>
               <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                Longitudinal section drafting for Main Canals, Branch Canals &amp; Distributaries with Lacey&apos;s &lsquo;f&rsquo;, FSL, Bed Slope, Bank Level, and AutoCAD DXF export.
+                Create professional irrigation canal longitudinal section drawings with an easy-to-use CAD workspace. Prepare new and revised canal L-sections using survey levels, Reduced Distances (RD), bed levels, ground levels, and other engineering parameters.
               </p>
+              <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                Designed for irrigation engineers, civil engineers, surveyors, and canal design professionals.
+              </p>
+              <div className="pt-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-primary)]">
+                  Features:
+                </p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-[var(--text-muted)]">
+                  <li>Create new canal L-section drawings.</li>
+                  <li>Revise existing canal longitudinal sections.</li>
+                  <li>Plot ground levels and proposed bed levels.</li>
+                  <li>Prepare engineering profiles and drawings.</li>
+                  <li>Export drawings in supported CAD and PDF formats.</li>
+                </ul>
+              </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2.5">
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Link
                 href="/canal?mode=new"
-                className="flex items-center justify-between rounded-xl border border-[var(--brand-primary)]/40 bg-[var(--brand-primary)]/10 px-3 py-2.5 text-xs font-bold text-[var(--brand-primary)] transition hover:bg-[var(--brand-primary)] hover:text-white"
+                className="flex items-center justify-between gap-1 rounded-xl border border-[var(--brand-primary)]/40 bg-[var(--brand-primary)]/10 px-2.5 py-2 text-[11px] font-bold text-[var(--brand-primary)] transition hover:bg-[var(--brand-primary)] hover:text-white"
               >
-                <span>New L-Section</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                <span>New Canal L-Section</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
               </Link>
               <Link
                 href="/canal?mode=revised"
-                className="flex items-center justify-between rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs font-bold text-amber-500 transition hover:bg-amber-600 hover:text-white"
+                className="flex items-center justify-between gap-1 rounded-xl border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-[11px] font-bold text-amber-500 transition hover:bg-amber-600 hover:text-white"
               >
-                <span>Revised L-Section</span>
-                <GitBranch className="h-3.5 w-3.5" />
+                <span>Revised Canal L-Section</span>
+                <GitBranch className="h-3.5 w-3.5 shrink-0" />
               </Link>
             </div>
           </div>
@@ -268,31 +321,44 @@ export function DashboardConsoleView({
           </div>
 
           <div className="flex flex-1 flex-col justify-between p-4">
-            <div>
-              {isLight && (
-                <h2 className="mb-1 text-sm font-bold text-[var(--text-primary)]">
-                  Drain L-Section CAD Studio
-                </h2>
-              )}
+            <div className="space-y-2">
+              <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                Drain L-Section Design Software
+              </h2>
               <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                Drainage project engineering console with Outfall, Culvert &amp; W.C Crossing markers, Manning&apos;s Velocity, NSL profile, and Last vs Proposed comparisons.
+                Prepare longitudinal section drawings for irrigation drains and drainage networks. Organize survey data, plot existing ground levels, prepare proposed drain profiles, and work with engineering design parameters.
               </p>
+              <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                This tool is designed for engineers and surveyors working on drainage projects, canal outfalls, and water management systems.
+              </p>
+              <div className="pt-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-primary)]">
+                  Features:
+                </p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-[var(--text-muted)]">
+                  <li>Create new drain L-sections.</li>
+                  <li>Revise existing drain profiles.</li>
+                  <li>Plot survey and design levels.</li>
+                  <li>Prepare drain longitudinal drawings.</li>
+                  <li>Export supported engineering files.</li>
+                </ul>
+              </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2.5">
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Link
                 href="/drain?mode=new"
-                className="flex items-center justify-between rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2.5 text-xs font-bold text-emerald-500 transition hover:bg-emerald-600 hover:text-white"
+                className="flex items-center justify-between gap-1 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-2 text-[11px] font-bold text-emerald-500 transition hover:bg-emerald-600 hover:text-white"
               >
-                <span>New L-Section</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                <span>New Drain L-Section</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
               </Link>
               <Link
                 href="/drain?mode=revised"
-                className="flex items-center justify-between rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs font-bold text-amber-500 transition hover:bg-amber-600 hover:text-white"
+                className="flex items-center justify-between gap-1 rounded-xl border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-[11px] font-bold text-amber-500 transition hover:bg-amber-600 hover:text-white"
               >
-                <span>Revised L-Section</span>
-                <GitBranch className="h-3.5 w-3.5" />
+                <span>Revised Drain L-Section</span>
+                <GitBranch className="h-3.5 w-3.5 shrink-0" />
               </Link>
             </div>
           </div>
@@ -335,31 +401,44 @@ export function DashboardConsoleView({
           </div>
 
           <div className="flex flex-1 flex-col justify-between p-4">
-            <div>
-              {isLight && (
-                <h2 className="mb-1 text-sm font-bold text-[var(--text-primary)]">
-                  RD Interval Calculation &amp; AI OCR
-                </h2>
-              )}
+            <div className="space-y-2">
+              <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                RD Interval Calculator &amp; AI OCR for Engineering Drawings
+              </h2>
               <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                Calculate L-Section stations by interval (100, 250, 500, 1000 ft) with odd-boundary snapping, AI PDF/Image OCR extraction, Excel/PDF export, and CAD Studio push.
+                Calculate station intervals and Reduced Distances (RD) for canal and drain engineering projects. Work with standard intervals such as 100, 250, 500, and 1,000 feet, and process engineering data using the built-in AI OCR feature.
               </p>
+              <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                Upload supported PDF, JPG, or PNG files to extract survey and interval data. Review extracted values and use the results in your engineering workflow.
+              </p>
+              <div className="pt-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-primary)]">
+                  Features:
+                </p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-[var(--text-muted)]">
+                  <li>Calculate RD and station intervals.</li>
+                  <li>Work with different interval distances.</li>
+                  <li>Extract engineering data from scanned documents.</li>
+                  <li>Review extracted values.</li>
+                  <li>Export supported calculation results.</li>
+                </ul>
+              </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2.5">
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Link
                 href="/calculator"
-                className="flex items-center justify-between rounded-xl bg-cyan-600 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-cyan-700"
+                className="flex items-center justify-between gap-1 rounded-xl bg-cyan-600 px-2.5 py-2 text-[11px] font-bold text-white transition hover:bg-cyan-700"
               >
-                <span>Open Calculator</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                <span>Open RD Calculator</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
               </Link>
               <Link
                 href="/calculator"
-                className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2.5 text-xs font-bold text-[var(--text-primary)] transition hover:bg-[var(--bg-muted)]"
+                className="flex items-center justify-between gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-2 text-[11px] font-bold text-[var(--text-primary)] transition hover:bg-[var(--bg-muted)]"
               >
-                <span>AI OCR Scan</span>
-                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                <span>Start AI OCR Scan</span>
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-500" />
               </Link>
             </div>
           </div>
@@ -402,15 +481,28 @@ export function DashboardConsoleView({
           </div>
 
           <div className="flex flex-1 flex-col justify-between p-4">
-            <div>
-              {isLight && (
-                <h2 className="mb-1 text-sm font-bold text-[var(--text-primary)]">
-                  Stamps &amp; Seals Studio
-                </h2>
-              )}
+            <div className="space-y-2">
+              <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                Engineering Drawing Stamps &amp; Title Block Generator
+              </h2>
               <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                Customize Government &amp; Consultant stamps, upload official logos, configure Drawn / Checked / Approved credits, fonts, box widths, and Drawing Numbers.
+                Prepare professional title blocks for canal and drain engineering drawings. Configure drawing details, official stamps, seals, drawing numbers, and other document information.
               </p>
+              <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                Create consistent drawing layouts for engineering reports and CAD documentation.
+              </p>
+              <div className="pt-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-primary)]">
+                  Features:
+                </p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-[var(--text-muted)]">
+                  <li>Configure drawing title blocks.</li>
+                  <li>Add official stamps and seals.</li>
+                  <li>Manage drawing numbers.</li>
+                  <li>Customize drawing information.</li>
+                  <li>Save reusable title block settings.</li>
+                </ul>
+              </div>
             </div>
 
             <div className="mt-4">
@@ -462,14 +554,15 @@ export function DashboardConsoleView({
           </div>
 
           <div className="flex flex-1 flex-col justify-between p-4">
-            <div>
-              {isLight && (
-                <h2 className="mb-1 text-sm font-bold text-[var(--text-primary)]">
-                  Settings &amp; Hydraulic Formulas
-                </h2>
-              )}
+            <div className="space-y-2">
+              <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                Engineering Settings &amp; Hydraulic Formulas
+              </h2>
               <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                Set Manning&apos;s Roughness (n) for Canal &amp; Drain, toggle Light/Dark UI &amp; CAD Sheet themes, sync settings to Supabase, and view engineering equations.
+                Configure engineering parameters for canal and drain L-section drawings. Manage Manning&apos;s roughness coefficient (n), hydraulic constants, drawing scales, units, and other supported calculation settings.
+              </p>
+              <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                Customize your workspace to meet your project requirements and maintain consistent engineering calculations.
               </p>
             </div>
 
@@ -478,7 +571,7 @@ export function DashboardConsoleView({
                 href="/settings"
                 className="flex w-full items-center justify-between rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-4 py-2.5 text-xs font-bold text-indigo-500 transition hover:bg-indigo-600 hover:text-white"
               >
-                <span>Open Settings &amp; Formulas</span>
+                <span>Open Engineering Settings</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
@@ -628,20 +721,49 @@ export function DashboardConsoleView({
                 Frequently Asked Questions
               </h2>
             </div>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {ENGINEERING_FAQS.map((faq) => (
-                <div
-                  key={faq.question}
-                  className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3.5"
-                >
-                  <h3 className="text-xs font-bold text-[var(--text-primary)]">
-                    {faq.question}
-                  </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-                    {faq.answer}
-                  </p>
-                </div>
-              ))}
+            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+              {ENGINEERING_FAQS.map((faq, idx) => {
+                const isOpen = openFaqIndex === idx;
+                return (
+                  <div
+                    key={faq.question}
+                    ref={(el) => {
+                      faqCardRefs.current[idx] = el;
+                    }}
+                    className={`rounded-xl border transition ${
+                      isOpen
+                        ? "border-[var(--brand-primary)]/50 bg-[var(--bg-subtle)] shadow-xs"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--brand-primary)]/40"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenFaqIndex((prev) => (prev === idx ? null : idx));
+                      }}
+                      className="flex w-full items-center justify-between gap-3 p-3.5 text-left"
+                    >
+                      <h3 className="text-xs font-bold text-[var(--text-primary)]">
+                        {faq.question}
+                      </h3>
+                      <ChevronDown
+                        className={`h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform ${
+                          isOpen ? "rotate-180 text-[var(--brand-primary)]" : ""
+                        }`}
+                      />
+                    </button>
+                    {isOpen && (
+                      <div className="border-t border-[var(--border-hairline)] px-3.5 pb-3.5 pt-2.5">
+                        <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                          {faq.answer}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </section>
         </div>

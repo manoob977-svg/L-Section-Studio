@@ -7,7 +7,7 @@ import { EngineeringShell } from "@/components/EngineeringShell";
 export default function CanalPage() {
   return (
     <Suspense fallback={<div className="p-8 text-sm">Loading Canal Studio...</div>}>
-      <EngineeringShell requirePaidPlan featureLabel="Canal L-Section CAD Studio">
+      <EngineeringShell allowPublicView requirePaidPlan featureLabel="Canal L-Section CAD Studio">
         <CadDrawingStudio domain="canal" />
       </EngineeringShell>
     </Suspense>

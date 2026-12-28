@@ -196,7 +196,7 @@ export function EngineeringShell({
     });
   };
 
-  if (!authChecked && !allowPublicView) {
+  if (!authChecked && (!allowPublicView || requirePaidPlan)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         <div className="flex flex-col items-center gap-3">

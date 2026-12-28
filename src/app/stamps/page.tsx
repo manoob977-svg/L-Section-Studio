@@ -17,7 +17,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { EngineeringShell } from "@/components/EngineeringShell";
+import { EngineeringShell, useAccessStatus } from "@/components/EngineeringShell";
 import { PageHeaderBanner } from "@/components/PageHeaderBanner";
 import { generateCadSvgInnerMarkup } from "@/lib/cad-svg";
 import { createDefaultDrawingState, createDefaultStampConfig } from "@/lib/drawing-defaults";
@@ -66,6 +66,7 @@ const FONT_FAMILIES = [
 ];
 
 function StampsContent() {
+  const { accessStatus } = useAccessStatus();
   const [stampConfig, setStampConfig] = useState<StampConfig>(() =>
     createDefaultStampConfig("new-drain")
   );
@@ -88,7 +89,7 @@ function StampsContent() {
   useEffect(() => {
     setStampConfig(loadGlobalStampConfig("new-drain"));
     setCadTheme(getStoredCadTheme());
-    if (!isSupabaseConfigured()) return;
+    if (!isSupabaseConfigured() || !accessStatus.authenticated) return;
     fetch("/api/settings", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -119,7 +120,7 @@ function StampsContent() {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [accessStatus.authenticated]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -232,6 +233,11 @@ function StampsContent() {
   const handleSyncCloud = async () => {
     if (!isSupabaseConfigured()) {
       showToast("Saved locally! Configure Supabase env keys for Cloud Sync.");
+      return;
+    }
+    if (!accessStatus.authenticated) {
+      saveGlobalStampConfig(stampConfig);
+      showToast("Saved locally! Sign in with Gmail to sync stamps to Cloud.");
       return;
     }
     setSavingCloud(true);
@@ -893,7 +899,7 @@ function StampsContent() {
 export default function StampsPage() {
   return (
     <Suspense fallback={<div className="p-8 text-sm">Loading Stamps Studio...</div>}>
-      <EngineeringShell>
+      <EngineeringShell allowPublicView>
         <StampsContent />
       </EngineeringShell>
     </Suspense>
