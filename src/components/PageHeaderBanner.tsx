@@ -8,7 +8,7 @@ import { Breadcrumbs, type BreadcrumbItem } from "./Breadcrumbs";
 interface PageHeaderBannerProps {
   badge?: string;
   title: string;
-  subtitle: string;
+  subtitle: React.ReactNode;
   imageSrc: string;
   imageAlt: string;
   actions?: React.ReactNode;
@@ -43,12 +43,18 @@ export function PageHeaderBanner({
               {badge}
             </span>
           )}
-          <h1 className="mt-2 text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
+          <h1 className="mt-2 text-lg font-extrabold tracking-tight text-[var(--text-primary)] sm:text-2xl">
             {title}
           </h1>
-          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
-            {subtitle}
-          </p>
+          {typeof subtitle === "string" ? (
+            <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
+              {subtitle}
+            </p>
+          ) : (
+            <div className="mt-2 max-w-3xl space-y-2 text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
+              {subtitle}
+            </div>
+          )}
           {actions && <div className="mt-3 flex flex-wrap gap-2">{actions}</div>}
         </div>
 

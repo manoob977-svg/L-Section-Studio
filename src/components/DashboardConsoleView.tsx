@@ -67,10 +67,30 @@ export function DashboardConsoleView({
 
       {/* Main Dashboard Digital Engineering Banner */}
       <PageHeaderBanner
-        title="Unified Canal & Drain L-Section Engineering Console"
-        subtitle="Select an engineering module below to draft New or Revised Canal & Drain L-Sections, run station-by-station Interval Calculations with AI OCR, configure Title Block Stamps & Seals, or calibrate Hydraulic Constants."
+        title="Online Canal & Drain L-Section Design Software"
+        subtitle={
+          <>
+            <p>
+              Welcome to{" "}
+              <strong className="font-semibold text-[var(--text-primary)]">
+                Auto L-Section Studio
+              </strong>
+              , an online engineering platform for canal and drain design. Create new or revised longitudinal sections, calculate RD intervals, process survey data, and prepare professional engineering drawings.
+            </p>
+            <p>
+              Use the built-in{" "}
+              <strong className="font-semibold text-[var(--text-primary)]">
+                AI OCR
+              </strong>{" "}
+              tool to extract data from scanned engineering documents and configure drawing stamps, title blocks, and hydraulic settings in one place.
+            </p>
+            <p>
+              Whether you are an irrigation engineer, civil engineer, surveyor, or engineering consultant, Auto L-Section Studio helps make engineering drafting and calculations easier.
+            </p>
+          </>
+        }
         imageSrc="/images/dashboard-banner.webp"
-        imageAlt="Engineering Command Dashboard Digital Illustration"
+        imageAlt="Online Canal and Drain L-Section Design Software Preview"
         breadcrumbs={
           showExtendedSections
             ? [{ label: "Home", href: "/" }]

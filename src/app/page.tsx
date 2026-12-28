@@ -13,16 +13,18 @@ import {
 
 export const metadata: Metadata = buildPageMetadata({
   title:
-    "Auto L-Section Studio — Punjab Canal & Drain CAD + RD Interval Calculator",
+    "Online Canal & Drain L-Section Design Software — Auto L-Section Studio",
   description:
-    "Online Civil & Irrigation Engineering Console for New & Revised Canal and Drain L-Section CAD drafting, 100/250/500/1000 ft RD Interval Calculation, AI OCR PDF/Image extraction, and AutoCAD DXF, Excel & Plotter PDF export.",
+    "Online engineering platform for canal and drain design. Create new or revised longitudinal sections, calculate RD intervals, extract scanned survey data with AI OCR, configure stamps, and export AutoCAD DXF, Excel & Plotter PDFs.",
   path: "/",
   keywords: [
+    "Online Canal & Drain L-Section Design Software",
+    "Canal and Drain L-Section software",
     "L-Section CAD software Pakistan",
     "Canal longitudinal section drawing",
     "Drain L-Section software",
-    "Barqaab Irrigation L-Section format",
-    "Punjab Irrigation Department L-Section",
+    "RD interval calculator",
+    "AI OCR engineering drawing",
   ],
 });
 
