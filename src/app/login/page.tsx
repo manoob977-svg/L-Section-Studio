@@ -78,8 +78,8 @@ export default function LoginPage() {
         if (signInErr) throw signInErr;
         try {
           sessionStorage.removeItem("als_access_cache_v1");
+          sessionStorage.removeItem("als_signin_audit_ts_v1");
         } catch {}
-        fetch("/api/audit/signin", { method: "POST" }).catch(() => {});
         setLocalSession({
           mode: "supabase",
           username: data.user?.email?.split("@")[0] || "Engineer",
@@ -95,7 +95,10 @@ export default function LoginPage() {
         });
         if (signUpErr) throw signUpErr;
         if (data.session) {
-          fetch("/api/audit/signin", { method: "POST" }).catch(() => {});
+          try {
+            sessionStorage.removeItem("als_access_cache_v1");
+            sessionStorage.removeItem("als_signin_audit_ts_v1");
+          } catch {}
           setLocalSession({
             mode: "supabase",
             username: data.user?.email?.split("@")[0] || "Engineer",
@@ -127,13 +130,27 @@ export default function LoginPage() {
     setGoogleLoading(true);
     try {
       sessionStorage.removeItem("als_access_cache_v1");
+      sessionStorage.removeItem("als_signin_audit_ts_v1");
     } catch {}
     try {
       const supabase = createSupabaseBrowserClient();
+      const host = window.location.hostname;
+      const isLocal = host === "localhost" || host === "127.0.0.1";
+      const isPreviewVercel =
+        host.endsWith(".vercel.app") && host !== "l-section-studio.vercel.app";
+      const callbackOrigin = isLocal
+        ? window.location.origin
+        : isPreviewVercel
+          ? (
+              process.env.NEXT_PUBLIC_SITE_URL ||
+              "https://l-section-studio.vercel.app"
+            ).replace(/\/+$/, "")
+          : window.location.origin;
+
       const { error: oauthErr } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: `${callbackOrigin}/auth/callback`,
           queryParams: {
             access_type: "offline",
             prompt: "consent",

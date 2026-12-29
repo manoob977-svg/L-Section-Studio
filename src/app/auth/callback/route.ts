@@ -1,20 +1,41 @@
 import { NextResponse } from "next/server";
-import { recordUserSignInAudit } from "@/lib/audit";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
+
+function resolveSafeRedirectOrigin(request: Request, fallbackOrigin: string): string {
+  if (process.env.NODE_ENV === "development") {
+    return fallbackOrigin;
+  }
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const forwardedProto =
+    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+  const host = forwardedHost || new URL(request.url).hostname;
+
+  if (host.endsWith(".vercel.app") && host !== "l-section-studio.vercel.app") {
+    return (
+      process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") ||
+      "https://l-section-studio.vercel.app"
+    );
+  }
+  if (forwardedHost) {
+    return `${forwardedProto}://${forwardedHost}`;
+  }
+  return fallbackOrigin;
+}
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/dashboard";
+  const rawNext = searchParams.get("next") ?? "/dashboard";
+  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/dashboard";
+  const redirectOrigin = resolveSafeRedirectOrigin(request, origin);
 
   if (code && isSupabaseConfigured()) {
     try {
       const supabase = await createSupabaseServerClient();
-      const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
       if (!error) {
-        const user = data?.user;
-        const response = NextResponse.redirect(`${origin}${next}`);
+        const response = NextResponse.redirect(`${redirectOrigin}${next}`);
         // Clear any leftover local admin cookie so Gmail sign-in uses its real customer/admin role
         response.cookies.set("als_admin_token", "", {
           httpOnly: true,
@@ -22,25 +43,6 @@ export async function GET(request: Request) {
           path: "/",
           maxAge: 0,
         });
-        if (user && user.email) {
-          await recordUserSignInAudit({
-            userId: user.id,
-            userEmail: user.email,
-            userName: user.user_metadata?.full_name || user.email.split("@")[0],
-            authProvider:
-              typeof user.app_metadata?.provider === "string"
-                ? user.app_metadata.provider
-                : "google",
-            headers: request.headers,
-          });
-          response.cookies.set("als_signin_logged", user.id, {
-            httpOnly: true,
-            sameSite: "lax",
-            secure: process.env.NODE_ENV === "production",
-            path: "/",
-            maxAge: 60 * 30,
-          });
-        }
         return response;
       }
     } catch {
@@ -48,5 +50,5 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`);
+  return NextResponse.redirect(`${redirectOrigin}/login?error=auth_callback_failed`);
 }

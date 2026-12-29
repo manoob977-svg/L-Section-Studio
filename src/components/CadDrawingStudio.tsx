@@ -73,6 +73,7 @@ import type {
 } from "@/types/l-section";
 import { AdSlot } from "./AdSlot";
 import { CloudProjectsModal } from "./CloudProjectsModal";
+import { useAccessStatus } from "./EngineeringShell";
 import { PageHeaderBanner } from "./PageHeaderBanner";
 
 interface CadDrawingStudioProps {
@@ -102,6 +103,8 @@ export function CadDrawingStudio({
 }: CadDrawingStudioProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { accessStatus } = useAccessStatus();
+  const isPaidLocked = !accessStatus.hasActiveAccess;
   const modeQuery = searchParams.get("mode");
   const modeParam: "new" | "revised" =
     modeQuery === "revised"
@@ -149,6 +152,7 @@ export function CadDrawingStudio({
     1.0;
 
   const handleLaceyFChange = (val: number) => {
+    if (!guardPaidAction()) return;
     const clean = Number.isFinite(val) && val > 0 ? val : 1.0;
     setProjectState((prev) => {
       const updatedRows = prev.sheetData.map((r) => ({
@@ -163,6 +167,7 @@ export function CadDrawingStudio({
   };
 
   const handleCopyTsvTable = () => {
+    if (!guardPaidAction()) return;
     const tsv = projectState.sheetData
       .map((r) =>
         [
@@ -196,6 +201,15 @@ export function CadDrawingStudio({
     },
     []
   );
+
+  const guardPaidAction = useCallback(() => {
+    if (accessStatus.hasActiveAccess) return true;
+    showToast(
+      "Paid Package Required: Activate a PKR plan in Paid Plans to edit, save, or export Canal & Drain L-Sections.",
+      "err"
+    );
+    return false;
+  }, [accessStatus.hasActiveAccess, showToast]);
 
   // Load state when category changes & check for Calculator transfer
   useEffect(() => {
@@ -338,6 +352,7 @@ export function CadDrawingStudio({
     type: "text" | "number" | "datalist",
     autoKey?: keyof DrawingRow
   ) => {
+    if (!guardPaidAction()) return;
     const next = projectState.sheetData.map((r, i) => {
       if (i !== rowIdx) return r;
       const updated = { ...r };
@@ -391,6 +406,7 @@ export function CadDrawingStudio({
   };
 
   const addNewRow = () => {
+    if (!guardPaidAction()) return;
     const rows = projectState.sheetData;
     const last = rows.length > 0 ? rows[rows.length - 1] : null;
     const prevToLast = rows.length > 1 ? rows[rows.length - 2] : null;
@@ -460,6 +476,7 @@ export function CadDrawingStudio({
   };
 
   const deleteActiveRow = () => {
+    if (!guardPaidAction()) return;
     if (projectState.sheetData.length <= 1) return;
     const next = projectState.sheetData.filter((_, i) => i !== activeRowIndex);
     setActiveRowIndex(Math.min(activeRowIndex, next.length - 1));
@@ -467,6 +484,7 @@ export function CadDrawingStudio({
   };
 
   const handleBulkPaste = (text: string) => {
+    if (!guardPaidAction()) return;
     if (!text.trim()) return;
     const { rows, count } = processExcelTabSeparatedText(
       text,
@@ -480,6 +498,7 @@ export function CadDrawingStudio({
   };
 
   const handleLoadSample = () => {
+    if (!guardPaidAction()) return;
     const def = createDefaultDrawingState(category);
     const calculated = calculateDrawingEquations(def.sheetData, category);
     setProjectState((prev) => {
@@ -491,11 +510,13 @@ export function CadDrawingStudio({
   };
 
   const handleClearTable = () => {
+    if (!guardPaidAction()) return;
     updateSheetData([]);
     showToast("Grid cleared.", "info");
   };
 
   const handleExportCsv = () => {
+    if (!guardPaidAction()) return;
     const header = columns.map((c) => c.text).join(",");
     const lines = projectState.sheetData.map((r) =>
       columns
@@ -528,6 +549,7 @@ export function CadDrawingStudio({
   };
 
   const handleSaveJson = () => {
+    if (!guardPaidAction()) return;
     const blob = new Blob(
       [
         JSON.stringify(
@@ -553,6 +575,7 @@ export function CadDrawingStudio({
   };
 
   const handleLoadJson = async (file: File) => {
+    if (!guardPaidAction()) return;
     try {
       const parsed = JSON.parse(await file.text());
       if (parsed?.projectState?.sheetData) {
@@ -577,6 +600,7 @@ export function CadDrawingStudio({
   };
 
   const handleDownloadDxf = () => {
+    if (!guardPaidAction()) return;
     if (projectState.sheetData.length === 0) {
       showToast("Add data rows before exporting DXF.", "err");
       return;
@@ -604,6 +628,7 @@ export function CadDrawingStudio({
   };
 
   const handleDownloadPdf = async () => {
+    if (!guardPaidAction()) return;
     if (projectState.sheetData.length === 0) {
       showToast("Add data rows before exporting PDF.", "err");
       return;
@@ -648,6 +673,7 @@ export function CadDrawingStudio({
   };
 
   const handleExportExcel = async () => {
+    if (!guardPaidAction()) return;
     if (projectState.sheetData.length === 0) {
       showToast("Add data rows before exporting Excel.", "err");
       return;
@@ -674,6 +700,7 @@ export function CadDrawingStudio({
   };
 
   const handleDownloadSvg = () => {
+    if (!guardPaidAction()) return;
     const svg = buildFullStandaloneSvg({
       sheetData: projectState.sheetData,
       category,
@@ -693,6 +720,7 @@ export function CadDrawingStudio({
   };
 
   const handleSaveCloud = async () => {
+    if (!guardPaidAction()) return;
     setSavingCloud(true);
     try {
       const rds = projectState.sheetData.map((r) => parseRD(r.rd));
@@ -913,7 +941,10 @@ export function CadDrawingStudio({
 
               <button
                 type="button"
-                onClick={() => setCloudModalOpen(true)}
+                onClick={() => {
+                  if (!guardPaidAction()) return;
+                  setCloudModalOpen(true);
+                }}
                 className="inline-flex whitespace-nowrap items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
               >
                 <Cloud className="h-3.5 w-3.5 text-sky-500" />
@@ -982,7 +1013,10 @@ export function CadDrawingStudio({
 
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => {
+                  if (!guardPaidAction()) return;
+                  window.print();
+                }}
                 className="inline-flex whitespace-nowrap items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
               >
                 <Printer className="h-3.5 w-3.5" />
@@ -1015,8 +1049,13 @@ export function CadDrawingStudio({
               </label>
               <input
                 type="text"
+                readOnly={isPaidLocked}
                 value={projectState.title}
+                onClick={() => {
+                  if (isPaidLocked) guardPaidAction();
+                }}
                 onChange={(e) => {
+                  if (!guardPaidAction()) return;
                   const val = e.target.value;
                   setStampConfig((prev) => {
                     const updatedStamps = syncStampDrawingTitle(prev, val);
@@ -1043,8 +1082,13 @@ export function CadDrawingStudio({
               <input
                 type="number"
                 step="0.001"
+                readOnly={isPaidLocked}
                 value={projectState.manningN}
+                onClick={() => {
+                  if (isPaidLocked) guardPaidAction();
+                }}
                 onChange={(e) => {
+                  if (!guardPaidAction()) return;
                   const val = parseFloat(e.target.value) || (isCanal ? 0.022 : 0.03);
                   setProjectState((prev) => {
                     const next = { ...prev, manningN: val };
@@ -1065,7 +1109,11 @@ export function CadDrawingStudio({
                   type="number"
                   step="0.05"
                   min="0.1"
+                  readOnly={isPaidLocked}
                   value={activeLaceyF}
+                  onClick={() => {
+                    if (isPaidLocked) guardPaidAction();
+                  }}
                   onChange={(e) =>
                     handleLaceyFChange(parseFloat(e.target.value) || 1.0)
                   }
@@ -1089,7 +1137,10 @@ export function CadDrawingStudio({
             />
             <button
               type="button"
-              onClick={() => jsonInputRef.current?.click()}
+              onClick={() => {
+                if (!guardPaidAction()) return;
+                jsonInputRef.current?.click();
+              }}
               className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
             >
               <FolderOpen className="h-3.5 w-3.5" />
@@ -1163,7 +1214,10 @@ export function CadDrawingStudio({
                 </button>
                 <button
                   type="button"
-                  onClick={() => bulkPasteRef.current?.focus()}
+                  onClick={() => {
+                    if (!guardPaidAction()) return;
+                    bulkPasteRef.current?.focus();
+                  }}
                   title="Paste from Excel"
                   className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 >
@@ -1179,7 +1233,10 @@ export function CadDrawingStudio({
                 </button>
                 <button
                   type="button"
-                  onClick={() => csvInputRef.current?.click()}
+                  onClick={() => {
+                    if (!guardPaidAction()) return;
+                    csvInputRef.current?.click();
+                  }}
                   title="Import CSV"
                   className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 >
@@ -1292,6 +1349,7 @@ export function CadDrawingStudio({
                             <input
                               type={col.type === "number" ? "number" : "text"}
                               step={col.step}
+                              readOnly={isPaidLocked}
                               list={
                                 col.type === "datalist"
                                   ? "structures-datalist"
@@ -1299,6 +1357,9 @@ export function CadDrawingStudio({
                               }
                               defaultValue={formatted}
                               key={`${rIdx}-${col.key}-${formatted}`}
+                              onClick={() => {
+                                if (isPaidLocked) guardPaidAction();
+                              }}
                               onBlur={(e) =>
                                 handleCellChange(
                                   rIdx,
@@ -1345,8 +1406,13 @@ export function CadDrawingStudio({
               </p>
               <textarea
                 ref={bulkPasteRef}
+                readOnly={isPaidLocked}
                 value={bulkPasteText}
+                onClick={() => {
+                  if (isPaidLocked) guardPaidAction();
+                }}
                 onChange={(e) => {
+                  if (!guardPaidAction()) return;
                   const val = e.target.value;
                   setBulkPasteText(val);
                   if (val.includes("\t") || val.includes("\n")) {

@@ -172,6 +172,27 @@ export function EngineeringShell({
     return () => window.removeEventListener("als-theme-change", syncTheme);
   }, [refreshAccessStatus]);
 
+  // Trigger Gmail sign-in activity audit in the background 6.5s after login so pages open instantly
+  useEffect(() => {
+    if (!accessStatus.authenticated) return;
+    const AUDIT_TS_KEY = "als_signin_audit_ts_v1";
+    try {
+      const lastTs = Number(sessionStorage.getItem(AUDIT_TS_KEY) || "0");
+      if (lastTs && Date.now() - lastTs < 30 * 60 * 1000) {
+        return;
+      }
+    } catch {}
+
+    const timer = window.setTimeout(() => {
+      try {
+        sessionStorage.setItem(AUDIT_TS_KEY, String(Date.now()));
+      } catch {}
+      fetch("/api/audit/signin", { method: "POST" }).catch(() => {});
+    }, 6500);
+
+    return () => window.clearTimeout(timer);
+  }, [accessStatus.authenticated]);
+
   const toggleTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
     setTheme(next);
@@ -181,6 +202,7 @@ export function EngineeringShell({
   const handleLogout = async () => {
     try {
       sessionStorage.removeItem(ACCESS_CACHE_KEY);
+      sessionStorage.removeItem("als_signin_audit_ts_v1");
     } catch {}
     await signOutEverywhere();
     router.replace("/login");
@@ -196,7 +218,7 @@ export function EngineeringShell({
     });
   };
 
-  if (!authChecked && (!allowPublicView || requirePaidPlan)) {
+  if (!authChecked && !allowPublicView) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         <div className="flex flex-col items-center gap-3">
@@ -486,7 +508,10 @@ export function EngineeringShell({
     </div>
   );
 
-  const blockedByPaywall = requirePaidPlan && !accessStatus.hasActiveAccess;
+  const blockedByPaywall =
+    requirePaidPlan && !allowPublicView && !accessStatus.hasActiveAccess;
+  const paidPreviewLocked =
+    requirePaidPlan && allowPublicView && !accessStatus.hasActiveAccess;
 
   return (
     <AccessContext.Provider value={{ accessStatus, refreshAccessStatus }}>
@@ -646,7 +671,28 @@ export function EngineeringShell({
                 featureLabel={featureLabel}
               />
             ) : (
-              children
+              <>
+                {paidPreviewLocked && (
+                  <div className="no-print mx-auto max-w-[1680px] px-3 pt-3 sm:px-5 sm:pt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-[var(--warn-bg)] px-4 py-2.5 text-xs text-[var(--warn-fg)]">
+                      <div className="flex items-center gap-2">
+                        <Lock className="h-4 w-4 shrink-0" />
+                        <span>
+                          <strong>Paid Module (Preview Only):</strong>{" "}
+                          {featureLabel || "This CAD module"} requires an active PKR package to edit survey tables, import Excel, save to cloud, or export DXF / PDF / Excel / SVG / Print.
+                        </span>
+                      </div>
+                      <Link
+                        href="/pricing"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--brand-primary)] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[var(--brand-hover)]"
+                      >
+                        Activate Paid Plan →
+                      </Link>
+                    </div>
+                  </div>
+                )}
+                {children}
+              </>
             )}
           </main>
         </div>
