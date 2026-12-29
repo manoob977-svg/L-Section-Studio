@@ -10,8 +10,15 @@ import {
 } from "@/lib/supabase/server";
 import type { PlanId } from "@/types/l-section";
 
-function hasValidReceiptMagicBytes(bytes: Uint8Array): boolean {
-  if (bytes.length < 4) return false;
+const ALLOWED_RECEIPT_MIME = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+]);
+
+function detectReceiptImageMime(bytes: Uint8Array): string | null {
+  if (bytes.length < 12) return null;
   // PNG: 89 50 4E 47
   if (
     bytes[0] === 0x89 &&
@@ -19,15 +26,14 @@ function hasValidReceiptMagicBytes(bytes: Uint8Array): boolean {
     bytes[2] === 0x4e &&
     bytes[3] === 0x47
   ) {
-    return true;
+    return "image/png";
   }
   // JPEG: FF D8 FF
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return true;
+    return "image/jpeg";
   }
   // WEBP: RIFF....WEBP
   if (
-    bytes.length >= 12 &&
     bytes[0] === 0x52 &&
     bytes[1] === 0x49 &&
     bytes[2] === 0x46 &&
@@ -37,18 +43,9 @@ function hasValidReceiptMagicBytes(bytes: Uint8Array): boolean {
     bytes[10] === 0x42 &&
     bytes[11] === 0x50
   ) {
-    return true;
+    return "image/webp";
   }
-  // PDF: %PDF
-  if (
-    bytes[0] === 0x25 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x44 &&
-    bytes[3] === 0x46
-  ) {
-    return true;
-  }
-  return false;
+  return null;
 }
 
 export async function GET() {
@@ -137,35 +134,105 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const dbLookup = hasServiceRoleKey()
+      ? createSupabaseAdminClient()
+      : supabase;
+
+    // Block suspended users from submitting requests
+    try {
+      const { data: profCheck } = await dbLookup
+        .from("customer_profiles")
+        .select("is_blocked, blocked_reason")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (profCheck?.is_blocked) {
+        return NextResponse.json(
+          {
+            error: profCheck.blocked_reason
+              ? `Account suspended: ${profCheck.blocked_reason}`
+              : "Your account has been suspended by Admin.",
+          },
+          { status: 403 }
+        );
+      }
+    } catch {
+      // ignore if migration 005 not yet applied
+    }
+
+    // Cap pending requests per user (max 3) to prevent queue spam
+    const { count: pendingCount } = await dbLookup
+      .from("payment_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .eq("status", "pending");
+    if ((pendingCount ?? 0) >= 3) {
+      return NextResponse.json(
+        {
+          error:
+            "You already have 3 pending payment requests awaiting Admin review.",
+        },
+        { status: 429 }
+      );
+    }
+
+    // Block duplicate Transaction IDs across all users
+    const { data: dupTid } = await dbLookup
+      .from("payment_requests")
+      .select("id")
+      .ilike("transaction_id", transactionId)
+      .limit(1);
+    if (dupTid && dupTid.length > 0) {
+      return NextResponse.json(
+        {
+          error:
+            "This Transaction ID (TID) has already been submitted and cannot be reused.",
+        },
+        { status: 409 }
+      );
+    }
+
     let receiptPath: string | null = null;
     if (receiptFile instanceof File && receiptFile.size > 0) {
-      if (receiptFile.size > 10 * 1024 * 1024) {
+      if (receiptFile.size > 5 * 1024 * 1024) {
         return NextResponse.json(
-          { error: "Receipt image must be under 10 MB." },
+          { error: "Receipt image must be under 5 MB (JPG, PNG, or WEBP)." },
           { status: 400 }
         );
       }
-      const safeName = receiptFile.name.replace(/[^a-zA-Z0-9._-]+/g, "_");
-      const storagePath = `${user.id}/receipt_${Date.now()}_${safeName}`;
-      const uploadClient = hasServiceRoleKey()
-        ? createSupabaseAdminClient()
-        : supabase;
+      if (receiptFile.type && !ALLOWED_RECEIPT_MIME.has(receiptFile.type.toLowerCase())) {
+        return NextResponse.json(
+          { error: "Only JPG, PNG, or WEBP receipt screenshots are allowed." },
+          { status: 400 }
+        );
+      }
       const bytes = await receiptFile.arrayBuffer();
-      if (!hasValidReceiptMagicBytes(new Uint8Array(bytes))) {
+      const detectedMime = detectReceiptImageMime(new Uint8Array(bytes));
+      if (!detectedMime) {
         return NextResponse.json(
-          { error: "Receipt must be a valid PNG, JPG, WEBP, or PDF file." },
+          { error: "Receipt must be a valid JPG, PNG, or WEBP image." },
           { status: 400 }
         );
       }
-      const { error: uploadErr } = await uploadClient.storage
+      const ext =
+        detectedMime === "image/png"
+          ? "png"
+          : detectedMime === "image/webp"
+            ? "webp"
+            : "jpg";
+      const storagePath = `${user.id}/receipt_${Date.now()}.${ext}`;
+      const { error: uploadErr } = await dbLookup.storage
         .from("l-section-uploads")
         .upload(storagePath, bytes, {
-          contentType: receiptFile.type || "image/png",
+          contentType: detectedMime,
           upsert: false,
         });
-      if (!uploadErr) {
-        receiptPath = storagePath;
+      if (uploadErr) {
+        return NextResponse.json(
+          { error: `Receipt upload failed: ${uploadErr.message}` },
+          { status: 500 }
+        );
       }
+      receiptPath = storagePath;
     }
 
     const netInfo = await getClientNetworkInfo(request.headers);
@@ -173,9 +240,6 @@ export async function POST(request: NextRequest) {
     // Apply Admin-configured permanent/loyalty discount if present
     let discountPercent = 0;
     try {
-      const dbLookup = hasServiceRoleKey()
-        ? createSupabaseAdminClient()
-        : supabase;
       const { data: prof } = await dbLookup
         .from("customer_profiles")
         .select("discount_percent")
@@ -216,6 +280,15 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) {
+      if (error.code === "23505") {
+        return NextResponse.json(
+          {
+            error:
+              "This Transaction ID (TID) has already been submitted and cannot be reused.",
+          },
+          { status: 409 }
+        );
+      }
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 

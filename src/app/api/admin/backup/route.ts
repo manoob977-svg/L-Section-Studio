@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
+import { recordAdminAuditLog } from "@/lib/audit";
 import { getCurrentAccessContext } from "@/lib/server-access";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
@@ -496,6 +497,19 @@ export async function POST(request: NextRequest) {
     )}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(
       summaryBody.slice(0, 1600)
     )}`;
+
+    await recordAdminAuditLog({
+      actorEmail: ctx.userEmail || ctx.userName || "Admin",
+      action: "backup_export",
+      targetUserEmail: targetEmail || null,
+      details: {
+        email_status: emailStatus,
+        users_count: customers.length,
+        payments_count: payments.length,
+        total_revenue_pkr: totalRevenuePkr,
+      },
+      headers: request.headers,
+    });
 
     return NextResponse.json({
       ok: true,

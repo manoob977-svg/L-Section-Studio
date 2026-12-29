@@ -94,7 +94,10 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-screen font-sans antialiased">
+      <body
+        suppressHydrationWarning
+        className="min-h-screen font-sans antialiased"
+      >
         {children}
         <WhatsAppFloat />
       </body>

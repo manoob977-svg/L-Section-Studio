@@ -4,21 +4,27 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from "react
 import { useRouter } from "next/navigation";
 import {
   Activity,
+  AlertTriangle,
   Award,
+  Ban,
   Banknote,
   CheckCircle2,
   Clock,
   CloudUpload,
+  Database,
   Download,
   Eye,
   FileSpreadsheet,
   Globe,
+  History,
   Loader2,
+  Lock,
   Mail,
   MapPin,
   RefreshCw,
   Save,
   Search,
+  Server,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -26,10 +32,14 @@ import {
   Users,
   X,
   XCircle,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { EngineeringShell, useAccessStatus } from "@/components/EngineeringShell";
 import { DEFAULT_PAYMENT_CONFIG, formatRemainingTime } from "@/lib/plans";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import type {
+  AdminAuditLogRecord,
   AdminProjectBackupSummary,
   BackupSnapshotRecord,
   CustomerProfileRecord,
@@ -83,23 +93,49 @@ function AdminConsoleContent() {
   const [projects, setProjects] = useState<AdminProjectBackupSummary[]>([]);
   const [signInLogs, setSignInLogs] = useState<SignInLogRecord[]>([]);
   const [backups, setBackups] = useState<BackupSnapshotWithUrls[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AdminAuditLogRecord[]>([]);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfig>(
     DEFAULT_PAYMENT_CONFIG
   );
   const [serviceRoleConfigured, setServiceRoleConfigured] = useState(false);
   const [adminBackupEmail, setAdminBackupEmail] = useState("manoob977@gmail.com");
   const [resendConfigured, setResendConfigured] = useState(false);
+  const supabaseReady = isSupabaseConfigured();
 
   const [filterTab, setFilterTab] = useState<
     "pending" | "approved" | "rejected" | "all"
   >("pending");
+  const [paymentSearchQuery, setPaymentSearchQuery] = useState("");
   const [auditTab, setAuditTab] = useState<
-    "new_grant" | "accepted" | "all_backup" | "signins" | "backups"
+    | "new_grant"
+    | "accepted"
+    | "all_backup"
+    | "signins"
+    | "backups"
+    | "audit_logs"
+    | "system_health"
   >("new_grant");
   const [searchQuery, setSearchQuery] = useState("");
+  const [expiringOnly, setExpiringOnly] = useState(false);
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [receiptModalUrl, setReceiptModalUrl] = useState<string | null>(null);
+  const [receiptZoom, setReceiptZoom] = useState(1);
+
+  // Quick Reject Modal state
+  const [rejectModalReq, setRejectModalReq] =
+    useState<PaymentRequestRecord | null>(null);
+  const [rejectPreset, setRejectPreset] = useState("Wrong Amount");
+  const [rejectCustomNote, setRejectCustomNote] = useState("");
+
+  // Block / Suspend Modal state
+  const [blockModalUser, setBlockModalUser] =
+    useState<CustomerProfileRecord | null>(null);
+  const [blockReason, setBlockReason] = useState("Fake receipt / Spam activity");
+
+  // Receiver Config Confirm Modal state
+  const [receiverConfirmOpen, setReceiverConfirmOpen] = useState(false);
+  const [receiverAdminPin, setReceiverAdminPin] = useState("");
 
   // Manual Grant / Reyat Access State
   const [manualEmail, setManualEmail] = useState("");
@@ -148,6 +184,7 @@ function AdminConsoleContent() {
       setProjects(data.projects ?? []);
       setSignInLogs(data.signInLogs ?? []);
       setBackups(data.backups ?? []);
+      setAuditLogs(data.auditLogs ?? []);
       if (data.paymentConfig) setPaymentConfig(data.paymentConfig);
       setServiceRoleConfigured(Boolean(data.serviceRoleConfigured));
       if (data.adminBackupEmail) {
@@ -199,16 +236,10 @@ function AdminConsoleContent() {
 
   const handleReview = async (
     requestId: string,
-    action: "approve" | "reject"
+    action: "approve" | "reject",
+    overrideNote?: string | null
   ) => {
-    let adminNote: string | null = null;
-    if (action === "reject") {
-      adminNote = window.prompt(
-        "Optional rejection reason (e.g. Invalid TID / Amount mismatch):",
-        "Transaction ID could not be verified."
-      );
-      if (adminNote === null) return;
-    }
+    const adminNote = overrideNote ?? null;
 
     setBusyId(requestId);
     try {
@@ -224,6 +255,44 @@ function AdminConsoleContent() {
           ? "Payment approved and timed user access activated!"
           : "Payment request rejected."
       );
+      setRejectModalReq(null);
+      await fetchAdminData();
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Action failed.",
+        "err"
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleToggleBlockUser = async (
+    cust: CustomerProfileRecord,
+    shouldBlock: boolean,
+    reasonText?: string
+  ) => {
+    setBusyId(`block-${cust.user_id}`);
+    try {
+      const res = await fetch("/api/admin/payments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: shouldBlock ? "block_user" : "unblock_user",
+          userId: cust.user_id,
+          userEmail: cust.user_email,
+          userName: cust.user_name,
+          reason: reasonText || "Suspended by Admin",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Action failed.");
+      showToast(
+        shouldBlock
+          ? `Blocked ${cust.user_email} and revoked active access.`
+          : `Unblocked ${cust.user_email}.`
+      );
+      setBlockModalUser(null);
       await fetchAdminData();
     } catch (err) {
       showToast(
@@ -378,6 +447,12 @@ function AdminConsoleContent() {
 
   const handleSavePaymentConfig = async (e: React.FormEvent) => {
     e.preventDefault();
+    setReceiverAdminPin("");
+    setReceiverConfirmOpen(true);
+  };
+
+  const handleConfirmSavePaymentConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
     setSavingConfig(true);
     try {
       const res = await fetch("/api/admin/payments", {
@@ -385,12 +460,17 @@ function AdminConsoleContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "update_payment_config",
+          confirmChange: true,
+          adminPin: receiverAdminPin,
           ...paymentConfig,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Save failed.");
-      showToast("Raast ID & JazzCash receiver details updated!");
+      setReceiverConfirmOpen(false);
+      setReceiverAdminPin("");
+      showToast("Raast ID & JazzCash receiver details updated & audit logged!");
+      await fetchAdminData();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Save failed.", "err");
     } finally {
@@ -398,19 +478,44 @@ function AdminConsoleContent() {
     }
   };
 
+  const nowMs = Date.now();
+  const twelveHoursMs = 12 * 60 * 60 * 1000;
   const pendingCount = requests.filter((r) => r.status === "pending").length;
   const activeSubsCount = subscriptions.filter(
-    (s) => new Date(s.expires_at).getTime() > Date.now()
+    (s) => new Date(s.expires_at).getTime() > nowMs
   ).length;
+  const expiringSoonCount = subscriptions.filter((s) => {
+    const diff = new Date(s.expires_at).getTime() - nowMs;
+    return diff > 0 && diff <= twelveHoursMs;
+  }).length;
   const totalRevenue = requests
     .filter((r) => r.status === "approved")
     .reduce((sum, r) => sum + (r.amount_pkr || 0), 0);
   const permanentVipCount = customers.filter((c) => c.is_permanent).length;
 
-  const visibleRequests =
+  const payQ = paymentSearchQuery.trim().toLowerCase();
+  const visibleRequests = (
     filterTab === "all"
       ? requests
-      : requests.filter((r) => r.status === filterTab);
+      : requests.filter((r) => r.status === filterTab)
+  ).filter((r) => {
+    if (!payQ) return true;
+    return (
+      r.user_email.toLowerCase().includes(payQ) ||
+      (r.user_name ?? "").toLowerCase().includes(payQ) ||
+      r.transaction_id.toLowerCase().includes(payQ) ||
+      r.sender_account.toLowerCase().includes(payQ) ||
+      (r.ip_address ?? "").toLowerCase().includes(payQ) ||
+      (r.area_location ?? "").toLowerCase().includes(payQ)
+    );
+  });
+
+  const visibleSubscriptions = expiringOnly
+    ? subscriptions.filter((s) => {
+        const diff = new Date(s.expires_at).getTime() - nowMs;
+        return diff > 0 && diff <= twelveHoursMs;
+      })
+    : subscriptions;
 
   const qLower = searchQuery.trim().toLowerCase();
   const filteredCustomers = qLower
@@ -455,27 +560,34 @@ function AdminConsoleContent() {
   return (
     <div className="mx-auto max-w-[1520px] space-y-6 p-4 sm:p-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
-        <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-amber-500/15 p-3 text-amber-500">
-            <ShieldCheck className="h-6 w-6" />
+      <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-emerald-500/15 p-3 text-emerald-600 dark:text-emerald-400">
+              <ShieldCheck className="h-6 w-6" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold text-[var(--text-primary)]">
+                Owner Admin — Payment Verification, IP/Area Audit &amp; Backups
+              </h1>
+              <p className="text-xs text-[var(--text-muted)]">
+                Verify Raast / JazzCash payments, track Gmail sign-ins (IP &amp; Area), reward Permanent VIP customers (Reyat), and export/backup to Gmail.
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-lg font-bold text-[var(--text-primary)]">
-              Owner Admin — Payment Verification, IP/Area Audit &amp; Backups
-            </h1>
-            <p className="text-xs text-[var(--text-muted)]">
-              Verify Raast / JazzCash payments, track Gmail sign-ins (IP &amp; Area), reward Permanent VIP customers (Reyat), and export/backup to Gmail.
-            </p>
-          </div>
+
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+            <Lock className="h-3 w-3" />
+            Admin Only • RLS &amp; noindex Active
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => handleRunBackup("xlsx")}
             disabled={runningBackup}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/20 disabled:opacity-60 dark:text-emerald-400"
           >
             <Download className="h-3.5 w-3.5" />
             Quick Excel Backup
@@ -536,13 +648,13 @@ function AdminConsoleContent() {
 
         <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-            <span>Registered Users (VIPs)</span>
-            <Award className="h-4 w-4 text-violet-400" />
+            <span>Expiring &lt; 12 hrs ({expiringSoonCount})</span>
+            <Clock className="h-4 w-4 text-amber-500" />
           </div>
-          <p className="mt-2 font-mono text-2xl font-extrabold text-violet-400">
-            {customers.length}{" "}
+          <p className="mt-2 font-mono text-2xl font-extrabold text-[var(--text-primary)]">
+            {permanentVipCount} VIP{" "}
             <span className="text-xs font-semibold text-[var(--text-muted)]">
-              ({permanentVipCount} VIP)
+              ({customers.length} users)
             </span>
           </p>
         </div>
@@ -550,48 +662,61 @@ function AdminConsoleContent() {
         <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
             <span>Approved Revenue (PKR)</span>
-            <Banknote className="h-4 w-4 text-sky-500" />
+            <Banknote className="h-4 w-4 text-[var(--brand-primary)]" />
           </div>
-          <p className="mt-2 font-mono text-2xl font-extrabold text-sky-500">
-            Rs. {totalRevenue.toLocaleString()}
+          <p className="mt-2 font-mono text-2xl font-extrabold text-[var(--brand-primary)]">
+            PKR Rs. {totalRevenue.toLocaleString()}
           </p>
         </div>
       </div>
 
       {/* Payment Requests Queue (With IP, Area & Exact Timestamps) */}
       <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-[var(--text-primary)]">
             Raast &amp; JazzCash Payment Requests (Who, When, IP &amp; Area)
           </h2>
-          <div className="flex gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1 text-xs font-semibold">
-            {(
-              [
-                { id: "pending", label: `New / Pending (${pendingCount})` },
-                {
-                  id: "approved",
-                  label: `Accepted (${requests.filter((r) => r.status === "approved").length})`,
-                },
-                {
-                  id: "rejected",
-                  label: `Rejected (${requests.filter((r) => r.status === "rejected").length})`,
-                },
-                { id: "all", label: `All (${requests.length})` },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setFilterTab(t.id)}
-                className={`rounded-lg px-3 py-1 transition ${
-                  filterTab === t.id
-                    ? "bg-[var(--brand-primary)] text-white"
-                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1 text-xs font-semibold">
+              {(
+                [
+                  { id: "pending", label: `New / Pending (${pendingCount})` },
+                  {
+                    id: "approved",
+                    label: `Accepted (${requests.filter((r) => r.status === "approved").length})`,
+                  },
+                  {
+                    id: "rejected",
+                    label: `Rejected (${requests.filter((r) => r.status === "rejected").length})`,
+                  },
+                  { id: "all", label: `All (${requests.length})` },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setFilterTab(t.id)}
+                  className={`rounded-lg px-3 py-1 transition ${
+                    filterTab === t.id
+                      ? "bg-[var(--brand-primary)] text-white"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full sm:w-56">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+              <input
+                type="text"
+                value={paymentSearchQuery}
+                onChange={(e) => setPaymentSearchQuery(e.target.value)}
+                placeholder="Search TID / Gmail..."
+                className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] py-1.5 pl-8 pr-3 text-xs outline-none focus:border-sky-500"
+              />
+            </div>
           </div>
         </div>
 
@@ -660,8 +785,11 @@ function AdminConsoleContent() {
                       {req.receipt_url ? (
                         <button
                           type="button"
-                          onClick={() => setReceiptModalUrl(req.receipt_url!)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-sky-400 hover:bg-sky-500/20"
+                          onClick={() => {
+                            setReceiptZoom(1);
+                            setReceiptModalUrl(req.receipt_url!);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-sky-600 hover:bg-sky-500/20 dark:text-sky-400"
                         >
                           <Eye className="h-3.5 w-3.5" />
                           View
@@ -707,7 +835,11 @@ function AdminConsoleContent() {
                           <button
                             type="button"
                             disabled={busyId === req.id}
-                            onClick={() => handleReview(req.id, "reject")}
+                            onClick={() => {
+                              setRejectPreset("Wrong Amount");
+                              setRejectCustomNote("");
+                              setRejectModalReq(req);
+                            }}
                             className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-rose-700 disabled:opacity-50"
                           >
                             <XCircle className="h-3 w-3" />
@@ -724,8 +856,14 @@ function AdminConsoleContent() {
         </div>
       </div>
 
-      {/* Separate New Grant Users, Accepted Grants, Complete Gmail Backup Data, Sign-In Logs & Backups */}
+      {/* User Management & Approvals */}
       <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
+        <div className="mb-3">
+          <h2 className="text-sm font-bold text-[var(--text-primary)]">
+            User Management &amp; Approvals
+          </h2>
+        </div>
+
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1 text-xs font-semibold">
             <button
@@ -788,9 +926,33 @@ function AdminConsoleContent() {
               <CloudUpload className="h-3.5 w-3.5" />
               Backup &amp; Gmail ({backups.length})
             </button>
+            <button
+              type="button"
+              onClick={() => setAuditTab("audit_logs")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                auditTab === "audit_logs"
+                  ? "bg-[var(--brand-primary)] text-white"
+                  : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <History className="h-3.5 w-3.5" />
+              Audit Log ({auditLogs.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setAuditTab("system_health")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                auditTab === "system_health"
+                  ? "bg-[var(--brand-primary)] text-white"
+                  : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <Server className="h-3.5 w-3.5" />
+              System Health
+            </button>
           </div>
 
-          {auditTab !== "backups" && (
+          {auditTab !== "backups" && auditTab !== "system_health" && (
             <div className="relative w-full sm:w-72">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
               <input
@@ -856,11 +1018,16 @@ function AdminConsoleContent() {
                         return (
                           <tr key={c.user_id} className="hover:bg-[var(--bg-subtle)]">
                             <td className="px-3 py-2.5">
-                              <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                              <div className="flex flex-wrap items-center gap-1.5 font-semibold text-[var(--text-primary)]">
                                 <span>{c.user_email}</span>
                                 {edit.is_permanent && (
-                                  <span className="rounded-full bg-violet-500/20 px-2 py-0.5 text-[10px] font-bold text-violet-400">
+                                  <span className="rounded-full bg-violet-500/20 px-2 py-0.5 text-[10px] font-bold text-violet-500 dark:text-violet-400">
                                     VIP
+                                  </span>
+                                )}
+                                {c.is_blocked && (
+                                  <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                                    BLOCKED
                                   </span>
                                 )}
                               </div>
@@ -980,12 +1147,12 @@ function AdminConsoleContent() {
                               />
                             </td>
                             <td className="px-3 py-2.5 text-right">
-                              <div className="inline-flex items-center gap-1.5">
+                              <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                                 <button
                                   type="button"
                                   disabled={busyId === `loyalty-${c.user_id}`}
                                   onClick={() => handleSaveCustomerLoyalty(c)}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-sky-700 disabled:opacity-50"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand-primary)] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[var(--brand-hover)] disabled:opacity-50"
                                 >
                                   {busyId === `loyalty-${c.user_id}` ? (
                                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -994,32 +1161,59 @@ function AdminConsoleContent() {
                                   )}
                                   Save
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setManualEmail(c.user_email);
-                                    setManualGrantNote(
-                                      edit.is_permanent
-                                        ? "Permanent Customer Reyat"
-                                        : "Special Discount"
-                                    );
-                                    manualGrantFormRef.current?.scrollIntoView({
-                                      behavior: "smooth",
-                                      block: "center",
-                                    });
-                                  }}
-                                  className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[11px] font-semibold text-emerald-500 hover:bg-emerald-500/20"
-                                >
-                                  {isGranted ? "Extend" : "Grant"}
-                                </button>
+                                {!c.is_blocked && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setManualEmail(c.user_email);
+                                      setManualGrantNote(
+                                        edit.is_permanent
+                                          ? "Permanent Customer Reyat"
+                                          : "Special Discount"
+                                      );
+                                      manualGrantFormRef.current?.scrollIntoView({
+                                        behavior: "smooth",
+                                        block: "center",
+                                      });
+                                    }}
+                                    className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[11px] font-semibold text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400"
+                                  >
+                                    {isGranted ? "Extend" : "Grant"}
+                                  </button>
+                                )}
                                 {isGranted && (
                                   <button
                                     type="button"
                                     onClick={() => handleRevoke(c.user_id)}
-                                    className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-1 text-[11px] font-semibold text-rose-500 hover:bg-rose-500/20"
+                                    className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-600 hover:bg-amber-500/20 dark:text-amber-400"
                                     title="Revoke Grant"
                                   >
                                     Revoke
+                                  </button>
+                                )}
+                                {c.is_blocked ? (
+                                  <button
+                                    type="button"
+                                    disabled={busyId === `block-${c.user_id}`}
+                                    onClick={() => handleToggleBlockUser(c, false)}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2 py-1 text-[11px] font-semibold text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400"
+                                    title="Restore / Unblock User"
+                                  >
+                                    Unblock
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={busyId === `block-${c.user_id}`}
+                                    onClick={() => {
+                                      setBlockReason("Fake receipt / Spam activity");
+                                      setBlockModalUser(c);
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-500/20 dark:text-rose-400"
+                                    title="Block / Suspend User"
+                                  >
+                                    <Ban className="h-3 w-3" />
+                                    Block
                                   </button>
                                 )}
                               </div>
@@ -1298,22 +1492,177 @@ function AdminConsoleContent() {
             </div>
           </div>
         )}
+
+        {/* TAB 6: Immutable Admin Audit Log */}
+        {auditTab === "audit_logs" && (
+          <div className="max-h-96 overflow-auto">
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-left text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                  <th className="px-3 py-2.5">Date &amp; Time</th>
+                  <th className="px-3 py-2.5">Admin Actor</th>
+                  <th className="px-3 py-2.5">Action</th>
+                  <th className="px-3 py-2.5">Target User</th>
+                  <th className="px-3 py-2.5">IP &amp; Area</th>
+                  <th className="px-3 py-2.5">Details</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-hairline)]">
+                {auditLogs.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="px-4 py-8 text-center text-[var(--text-muted)]"
+                    >
+                      No audit events logged yet (run migration 005_security_hardening.sql to enable immutable audit logging).
+                    </td>
+                  </tr>
+                ) : (
+                  auditLogs
+                    .filter((a) => {
+                      if (!qLower) return true;
+                      return (
+                        a.actor_email.toLowerCase().includes(qLower) ||
+                        a.action.toLowerCase().includes(qLower) ||
+                        (a.target_user_email ?? "").toLowerCase().includes(qLower) ||
+                        (a.ip_address ?? "").toLowerCase().includes(qLower)
+                      );
+                    })
+                    .map((a) => (
+                      <tr key={a.id} className="hover:bg-[var(--bg-subtle)]">
+                        <td className="px-3 py-2 font-mono text-[11px]">
+                          {new Date(a.created_at).toLocaleString()}
+                        </td>
+                        <td className="px-3 py-2 font-semibold">
+                          {a.actor_email}
+                        </td>
+                        <td className="px-3 py-2">
+                          <span className="rounded-full bg-[var(--bg-muted)] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[var(--text-primary)]">
+                            {a.action}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-[11px]">
+                          {a.target_user_email || a.target_id || "—"}
+                        </td>
+                        <td className="px-3 py-2 font-mono text-[11px]">
+                          <div>{a.ip_address || "—"}</div>
+                          <div className="text-[10px] text-[var(--text-muted)]">
+                            {a.area_location || "—"}
+                          </div>
+                        </td>
+                        <td className="max-w-xs truncate px-3 py-2 font-mono text-[10px] text-[var(--text-muted)]">
+                          {JSON.stringify(a.details)}
+                        </td>
+                      </tr>
+                    ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* TAB 7: Admin-Only System Health & Deployment Readiness */}
+        {auditTab === "system_health" && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Database className="h-4 w-4 text-emerald-500" />
+                <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                  Supabase Database &amp; Vercel Deployment Readiness
+                </h3>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                  supabaseReady
+                    ? "bg-[var(--ok-bg)] text-[var(--ok-fg)]"
+                    : "bg-[var(--warn-bg)] text-[var(--warn-fg)]"
+                }`}
+              >
+                {supabaseReady ? "Supabase Configured" : "Using Local Mode"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3">
+                <p className="text-[11px] text-[var(--text-muted)]">Service Role Key</p>
+                <p className={`mt-1 font-bold ${serviceRoleConfigured ? "text-emerald-600 dark:text-emerald-400" : "text-amber-500"}`}>
+                  {serviceRoleConfigured ? "Configured (Server-Side RLS Bypass Ready)" : "Missing SUPABASE_SERVICE_ROLE_KEY"}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3">
+                <p className="text-[11px] text-[var(--text-muted)]">Resend Auto-Email</p>
+                <p className={`mt-1 font-bold ${resendConfigured ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--text-muted)]"}`}>
+                  {resendConfigured ? "Configured" : "Gmail Draft Fallback"}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3">
+                <p className="text-[11px] text-[var(--text-muted)]">Receipts Storage</p>
+                <p className="mt-1 font-bold text-emerald-600 dark:text-emerald-400">
+                  Private Bucket (Signed URLs, JPG/PNG/WEBP ≤ 5 MB)
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3">
+                <p className="text-[11px] text-[var(--text-muted)]">Search Engine Indexing</p>
+                <p className="mt-1 font-bold text-emerald-600 dark:text-emerald-400">
+                  Blocked (noindex, nofollow + robots.txt)
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 text-xs text-[var(--text-muted)] md:grid-cols-2">
+              <div className="space-y-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3.5">
+                <p className="font-bold text-[var(--text-primary)]">
+                  1. Supabase Migrations &amp; Gmail OAuth Setup
+                </p>
+                <p>
+                  Run migrations <code>001</code> through <code>005_security_hardening.sql</code> in your Supabase SQL Editor (enables Unique TID constraint, Immutable Audit Logs, User Blocking, and Private Storage).
+                </p>
+              </div>
+              <div className="space-y-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3.5">
+                <p className="font-bold text-[var(--text-primary)]">
+                  2. Vercel Environment Variables
+                </p>
+                <p>
+                  Configure <code>NEXT_PUBLIC_SUPABASE_URL</code>,{" "}
+                  <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>,{" "}
+                  <code>SUPABASE_SERVICE_ROLE_KEY</code>,{" "}
+                  <code>ADMIN_PASSWORD</code>, and optional{" "}
+                  <code>ADMIN_RECEIVER_PIN</code> / <code>GEMINI_API_KEY</code> in Vercel Project Settings.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Bottom Split: Active Subscriptions + Manual Grant / Reyat & Raast/JazzCash Receiver Config */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Active Subscriptions + Manual Grant / Reyat */}
         <div className="space-y-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-7">
-          <h2 className="text-sm font-bold text-[var(--text-primary)]">
-            Active User Licenses &amp; Manual / Reyat Grant
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-[var(--text-primary)]">
+              Active User Licenses &amp; Manual / Reyat Grant
+            </h2>
+            <button
+              type="button"
+              onClick={() => setExpiringOnly((p) => !p)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                expiringOnly
+                  ? "border-amber-500 bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                  : "border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <Clock className="h-3 w-3" />
+              Expiring &lt; 12 hrs ({expiringSoonCount})
+            </button>
+          </div>
 
           <form
             ref={manualGrantFormRef}
             onSubmit={handleManualGrant}
-            className="grid grid-cols-1 gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 sm:grid-cols-12 sm:items-end"
+            className="grid grid-cols-1 gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 sm:grid-cols-12 sm:items-end"
           >
-            <div className="sm:col-span-4">
+            <div className="sm:col-span-5">
               <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
                 User Gmail
               </label>
@@ -1326,7 +1675,7 @@ function AdminConsoleContent() {
                 className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs outline-none focus:border-sky-500"
               />
             </div>
-            <div className="sm:col-span-3">
+            <div className="sm:col-span-4">
               <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
                 Duration
               </label>
@@ -1343,7 +1692,7 @@ function AdminConsoleContent() {
                 <option value={30}>30 Days (Permanent Monthly)</option>
               </select>
             </div>
-            <div className="sm:col-span-2">
+            <div className="sm:col-span-3">
               <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
                 Reyat PKR (Opt)
               </label>
@@ -1352,8 +1701,17 @@ function AdminConsoleContent() {
                 min={0}
                 value={manualCustomPkr}
                 onChange={(e) => setManualCustomPkr(e.target.value)}
-                placeholder="e.g. 3000"
-                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-xs outline-none"
+                placeholder="e.g. 500"
+                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-mono text-xs outline-none focus:border-sky-500"
+              />
+            </div>
+            <div className="sm:col-span-9">
+              <input
+                type="text"
+                value={manualGrantNote}
+                onChange={(e) => setManualGrantNote(e.target.value)}
+                placeholder="Optional note (e.g. Permanent Customer Reyat / Free Bonus Day)"
+                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs outline-none"
               />
             </div>
             <div className="sm:col-span-3">
@@ -1365,15 +1723,6 @@ function AdminConsoleContent() {
                 <UserPlus className="h-3.5 w-3.5" />
                 Grant Access
               </button>
-            </div>
-            <div className="sm:col-span-12">
-              <input
-                type="text"
-                value={manualGrantNote}
-                onChange={(e) => setManualGrantNote(e.target.value)}
-                placeholder="Optional note (e.g. Permanent Customer Reyat / Free Bonus Day)"
-                className="w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] outline-none"
-              />
             </div>
           </form>
 
@@ -1388,44 +1737,65 @@ function AdminConsoleContent() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-hairline)]">
-                {subscriptions.map((s) => {
-                  const expired =
-                    new Date(s.expires_at).getTime() <= Date.now();
-                  return (
-                    <tr key={s.user_id}>
-                      <td className="py-2 pr-2 font-semibold">
-                        {s.user_email}
-                      </td>
-                      <td className="py-2 pr-2">
-                        {s.plan_name}
-                        <div className="text-[10px] text-[var(--text-muted)]">
-                          Rs. {(s.amount_pkr || 0).toLocaleString()}
-                        </div>
-                      </td>
-                      <td className="py-2 pr-2">
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            expired
-                              ? "bg-[var(--milestone-bg)] text-[var(--milestone-fg)]"
-                              : "bg-[var(--ok-bg)] text-[var(--ok-fg)]"
-                          }`}
-                        >
-                          {formatRemainingTime(s.expires_at)}
-                        </span>
-                      </td>
-                      <td className="py-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleRevoke(s.user_id)}
-                          className="rounded p-1 text-[var(--text-muted)] hover:bg-red-500/10 hover:text-red-500"
-                          title="Revoke Access"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
+                {visibleSubscriptions.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="py-6 text-center text-[var(--text-muted)]"
+                    >
+                      {expiringOnly
+                        ? "No active licenses expiring within 12 hours."
+                        : "No active licenses."}
+                    </td>
+                  </tr>
+                ) : (
+                  visibleSubscriptions.map((s) => {
+                    const diffMs = new Date(s.expires_at).getTime() - nowMs;
+                    const expired = diffMs <= 0;
+                    const expiringSoon = diffMs > 0 && diffMs <= twelveHoursMs;
+                    return (
+                      <tr key={s.user_id}>
+                        <td className="py-2 pr-2 font-semibold">
+                          {s.user_email}
+                        </td>
+                        <td className="py-2 pr-2">
+                          {s.plan_name}
+                          <div className="text-[10px] text-[var(--text-muted)]">
+                            Rs. {(s.amount_pkr || 0).toLocaleString()}
+                          </div>
+                        </td>
+                        <td className="py-2 pr-2">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                expired
+                                  ? "bg-[var(--milestone-bg)] text-[var(--milestone-fg)]"
+                                  : "bg-[var(--ok-bg)] text-[var(--ok-fg)]"
+                              }`}
+                            >
+                              {formatRemainingTime(s.expires_at)}
+                            </span>
+                            {expiringSoon && (
+                              <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                                Expiring &lt; 12h
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleRevoke(s.user_id)}
+                            className="rounded p-1 text-[var(--text-muted)] hover:bg-red-500/10 hover:text-red-500"
+                            title="Revoke Access"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
@@ -1436,9 +1806,15 @@ function AdminConsoleContent() {
           onSubmit={handleSavePaymentConfig}
           className="space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-5"
         >
-          <h2 className="text-sm font-bold text-[var(--text-primary)]">
-            Raast ID &amp; JazzCash Receiver Settings
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-[var(--text-primary)]">
+              Raast ID &amp; JazzCash Receiver Settings
+            </h2>
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-400">
+              <Lock className="h-3 w-3" />
+              Confirm Required
+            </span>
+          </div>
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-[var(--text-muted)]">
@@ -1538,23 +1914,272 @@ function AdminConsoleContent() {
         </form>
       </div>
 
-      {/* Receipt Image Preview Modal */}
+      {/* Receipt Image Zoom Lightbox Modal */}
       {receiptModalUrl && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs">
-          <div className="relative max-h-[90vh] max-w-2xl overflow-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
-            <button
-              type="button"
-              onClick={() => setReceiptModalUrl(null)}
-              className="mb-2 ml-auto flex rounded-lg bg-rose-600 p-1.5 text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <img
-              src={receiptModalUrl}
-              alt="Payment Receipt"
-              className="max-h-[75vh] w-auto rounded-xl object-contain"
-            />
+        <div
+          onClick={() => setReceiptModalUrl(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-4 py-2.5">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
+                Private Signed Receipt Preview ({Math.round(receiptZoom * 100)}%)
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setReceiptZoom((z) => Math.max(0.5, z - 0.25))}
+                  className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+                  title="Zoom Out"
+                >
+                  <ZoomOut className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReceiptZoom((z) => Math.min(3, z + 0.25))}
+                  className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+                  title="Zoom In"
+                >
+                  <ZoomIn className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReceiptZoom(1)}
+                  className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+                >
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReceiptModalUrl(null)}
+                  className="rounded-lg bg-rose-600 p-1.5 text-white hover:bg-rose-700"
+                  title="Close"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto bg-slate-950/60 p-4 text-center">
+              <img
+                src={receiptModalUrl}
+                alt="Payment Receipt"
+                style={{
+                  transform: `scale(${receiptZoom})`,
+                  transformOrigin: "top center",
+                }}
+                className="mx-auto max-h-[75vh] w-auto rounded-xl object-contain transition-transform"
+              />
+            </div>
           </div>
+        </div>
+      )}
+
+      {/* Quick Reject Reason Modal */}
+      {rejectModalReq && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-2xl">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                Reject Payment Request
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRejectModalReq(null)}
+                className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-muted)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-xs text-[var(--text-muted)]">
+              User: <strong>{rejectModalReq.user_email}</strong> • TID:{" "}
+              <code className="font-mono">{rejectModalReq.transaction_id}</code>
+            </p>
+
+            <div className="mt-3 space-y-2.5">
+              <label className="block text-[11px] font-semibold text-[var(--text-muted)]">
+                Quick Rejection Reason
+              </label>
+              <select
+                value={rejectPreset}
+                onChange={(e) => setRejectPreset(e.target.value)}
+                className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-xs outline-none focus:border-rose-500"
+              >
+                <option value="Wrong Amount">Wrong Amount</option>
+                <option value="Invalid / Duplicate TID">Invalid / Duplicate TID</option>
+                <option value="Blurry / Unreadable Receipt">Blurry / Unreadable Receipt</option>
+                <option value="Payment Not Received Yet">Payment Not Received Yet</option>
+                <option value="Custom">Custom Reason...</option>
+              </select>
+
+              <input
+                type="text"
+                value={rejectCustomNote}
+                onChange={(e) => setRejectCustomNote(e.target.value)}
+                placeholder="Optional extra note for user..."
+                className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-xs outline-none focus:border-rose-500"
+              />
+            </div>
+
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setRejectModalReq(null)}
+                className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={busyId === rejectModalReq.id}
+                onClick={() => {
+                  const reason =
+                    rejectPreset === "Custom"
+                      ? rejectCustomNote.trim() || "Rejected by Admin"
+                      : rejectCustomNote.trim()
+                        ? `${rejectPreset} — ${rejectCustomNote.trim()}`
+                        : rejectPreset;
+                  handleReview(rejectModalReq.id, "reject", reason);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+              >
+                {busyId === rejectModalReq.id && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                )}
+                Confirm Rejection
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Block / Suspend User Modal */}
+      {blockModalUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-2xl">
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
+                <AlertTriangle className="h-4 w-4" />
+                <h3 className="text-sm font-bold">Block / Suspend User</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBlockModalUser(null)}
+                className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-muted)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-xs text-[var(--text-muted)]">
+              Suspending <strong>{blockModalUser.user_email}</strong> will immediately revoke any active license and block new payment requests.
+            </p>
+            <div className="mt-3">
+              <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
+                Suspension Reason
+              </label>
+              <input
+                type="text"
+                value={blockReason}
+                onChange={(e) => setBlockReason(e.target.value)}
+                className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-xs outline-none focus:border-rose-500"
+              />
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setBlockModalUser(null)}
+                className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={busyId === `block-${blockModalUser.user_id}`}
+                onClick={() =>
+                  handleToggleBlockUser(blockModalUser, true, blockReason)
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+              >
+                <Ban className="h-3.5 w-3.5" />
+                Confirm Block
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Receiver Account Update Security Confirmation Modal */}
+      {receiverConfirmOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={handleConfirmSavePaymentConfig}
+            className="w-full max-w-md rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-2xl"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+                <Lock className="h-4 w-4" />
+                <h3 className="text-sm font-bold">
+                  Confirm Receiver Account Change
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReceiverConfirmOpen(false)}
+                className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-muted)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 text-xs">
+              <p>
+                <strong>Raast ID:</strong>{" "}
+                <code className="font-mono">{paymentConfig.raast_id}</code>
+              </p>
+              <p>
+                <strong>JazzCash:</strong>{" "}
+                <code className="font-mono">{paymentConfig.jazzcash_number}</code>
+              </p>
+            </div>
+
+            <div className="mt-3">
+              <label className="mb-1 block text-[11px] font-semibold text-[var(--text-muted)]">
+                Enter Admin Password / Receiver PIN
+              </label>
+              <input
+                type="password"
+                required
+                autoFocus
+                value={receiverAdminPin}
+                onChange={(e) => setReceiverAdminPin(e.target.value)}
+                placeholder="Admin password or ADMIN_RECEIVER_PIN"
+                className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-xs outline-none focus:border-amber-500"
+              />
+              <p className="mt-1 text-[10px] text-[var(--text-muted)]">
+                This action is logged with your IP address and timestamp in the immutable Admin Audit Log.
+              </p>
+            </div>
+
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setReceiverConfirmOpen(false)}
+                className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingConfig}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--brand-hover)] disabled:opacity-50"
+              >
+                {savingConfig && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Verify &amp; Save Accounts
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

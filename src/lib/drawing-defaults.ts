@@ -9,6 +9,7 @@ import type {
 
 export const STRUCTURE_OPTIONS = [
   "NONE",
+  "HEAD REG",
   "SOURCE",
   "CULVERT",
   "INLET L&R",
@@ -190,9 +191,12 @@ export function createDefaultDrawingState(
   const isCanal = category.includes("canal");
   const isRevised = category.includes("revised");
 
-  const data: DrawingRow[] = DEFAULT_DRAIN_DATA.map((row) => {
+  const data: DrawingRow[] = DEFAULT_DRAIN_DATA.map((row, idx) => {
     const clone: DrawingRow = { ...row };
     if (isCanal) {
+      if (idx === 0 && clone.name === "OUTFALL") {
+        clone.name = "HEAD REG";
+      }
       clone.q = 80.0;
       clone.bedWidth = 12.0;
       clone.fsd = 3.5;
@@ -238,7 +242,7 @@ export function createDefaultDrawingState(
       : isRevised
         ? "Revised Trapezoidal Channel of Main Drain"
         : "Trapezoidal Channel of Main Drain",
-    manningN: isCanal ? 0.02 : 0.03,
+    manningN: isCanal ? 0.022 : 0.03,
     sheetData: data,
     stampConfig,
   };
@@ -264,51 +268,51 @@ export function getDrawingColumns(
     if (!isRevised) {
       return [
         { text: "Name of Structure", key: "name", type: "datalist", minWidth: "140px" },
-        { text: "RD", key: "rd", type: "text", minWidth: "95px" },
-        { text: "NSL", key: "nsl", type: "number", step: "0.01", minWidth: "85px" },
-        { text: "Discharge (Q)", key: "q", type: "number", step: "0.1", minWidth: "90px" },
-        { text: "Water Level", key: "fsl", type: "number", step: "0.01", autoKey: "isFslAuto", minWidth: "95px" },
-        { text: "Bed Level", key: "bedLevel", type: "number", step: "0.01", autoKey: "isBedLevelAuto", minWidth: "95px" },
-        { text: "Bed Width", key: "bedWidth", type: "number", step: "0.1", minWidth: "85px" },
-        { text: "FSD", key: "fsd", type: "number", step: "0.01", minWidth: "80px" },
+        { text: "RD (ft)", key: "rd", type: "text", minWidth: "95px" },
+        { text: "NSL (ft)", key: "nsl", type: "number", step: "0.01", minWidth: "85px" },
+        { text: "Discharge Q (cfs)", key: "q", type: "number", step: "0.1", minWidth: "105px" },
+        { text: "Water Level (ft)", key: "fsl", type: "number", step: "0.01", autoKey: "isFslAuto", minWidth: "105px" },
+        { text: "Bed Level (ft)", key: "bedLevel", type: "number", step: "0.01", autoKey: "isBedLevelAuto", minWidth: "100px" },
+        { text: "Bed Width (ft)", key: "bedWidth", type: "number", step: "0.1", minWidth: "95px" },
+        { text: "FSD (ft)", key: "fsd", type: "number", step: "0.01", minWidth: "80px" },
         { text: "Slope", key: "slope", type: "number", step: "0.000001", minWidth: "100px" },
         { text: "LACEY 'f'", key: "laceyF", type: "number", step: "0.01", minWidth: "80px" },
-        { text: "Free Board", key: "freeBoard", type: "number", step: "0.1", minWidth: "85px" },
+        { text: "Free Board (ft)", key: "freeBoard", type: "number", step: "0.1", minWidth: "95px" },
         { text: "Side Slope", key: "sideSlope", type: "number", step: "0.1", minWidth: "80px" },
         { text: "Bank Width", key: "bankWidth", type: "text", minWidth: "90px" },
-        { text: "Bank Level", key: "bankLevel", type: "number", step: "0.01", minWidth: "95px" },
+        { text: "Bank Level (ft)", key: "bankLevel", type: "number", step: "0.01", minWidth: "100px" },
       ];
     }
     if (activeSubTab === "last") {
       return [
         { text: "Name of Structure", key: "name", type: "datalist", minWidth: "140px" },
-        { text: "RD", key: "rd", type: "text", minWidth: "95px" },
-        { text: "NSL", key: "nsl", type: "number", step: "0.01", minWidth: "85px" },
-        { text: "Last Q", key: "lastQ", type: "number", step: "0.1", minWidth: "85px" },
-        { text: "Last FSL", key: "lastFsl", type: "number", step: "0.01", autoKey: "isLastFslAuto", minWidth: "95px" },
-        { text: "Last Bed Lvl", key: "lastBedLevel", type: "number", step: "0.01", autoKey: "isLastBedLevelAuto", minWidth: "95px" },
-        { text: "Last Bed W", key: "lastBedWidth", type: "number", step: "0.1", minWidth: "85px" },
-        { text: "Last FSD", key: "lastFsd", type: "number", step: "0.01", minWidth: "80px" },
+        { text: "RD (ft)", key: "rd", type: "text", minWidth: "95px" },
+        { text: "NSL (ft)", key: "nsl", type: "number", step: "0.01", minWidth: "85px" },
+        { text: "Last Q (cfs)", key: "lastQ", type: "number", step: "0.1", minWidth: "95px" },
+        { text: "Last FSL (ft)", key: "lastFsl", type: "number", step: "0.01", autoKey: "isLastFslAuto", minWidth: "100px" },
+        { text: "Last Bed Lvl (ft)", key: "lastBedLevel", type: "number", step: "0.01", autoKey: "isLastBedLevelAuto", minWidth: "105px" },
+        { text: "Last Bed W (ft)", key: "lastBedWidth", type: "number", step: "0.1", minWidth: "95px" },
+        { text: "Last FSD (ft)", key: "lastFsd", type: "number", step: "0.01", minWidth: "90px" },
         { text: "Last Slope", key: "lastSlope", type: "number", step: "0.000001", minWidth: "100px" },
         { text: "LACEY 'f'", key: "lastLaceyF", type: "number", step: "0.01", minWidth: "80px" },
-        { text: "Free Board", key: "lastFreeBoard", type: "number", step: "0.1", minWidth: "85px" },
+        { text: "Free Board (ft)", key: "lastFreeBoard", type: "number", step: "0.1", minWidth: "95px" },
         { text: "Side Slope", key: "lastSideSlope", type: "number", step: "0.1", minWidth: "80px" },
         { text: "Bank Width", key: "lastBankWidth", type: "text", minWidth: "90px" },
-        { text: "Bank Level", key: "lastBankLevel", type: "number", step: "0.01", minWidth: "95px" },
+        { text: "Bank Level (ft)", key: "lastBankLevel", type: "number", step: "0.01", minWidth: "100px" },
       ];
     }
     return [
-      { text: "Prop. Q", key: "q", type: "number", step: "0.1", minWidth: "85px" },
-      { text: "Prop. FSL", key: "fsl", type: "number", step: "0.01", autoKey: "isFslAuto", minWidth: "95px" },
-      { text: "Prop. Bed Lvl", key: "bedLevel", type: "number", step: "0.01", autoKey: "isBedLevelAuto", minWidth: "95px" },
-      { text: "Prop. Bed W", key: "bedWidth", type: "number", step: "0.1", minWidth: "85px" },
-      { text: "Prop. FSD", key: "fsd", type: "number", step: "0.01", minWidth: "80px" },
+      { text: "Prop. Q (cfs)", key: "q", type: "number", step: "0.1", minWidth: "95px" },
+      { text: "Prop. FSL (ft)", key: "fsl", type: "number", step: "0.01", autoKey: "isFslAuto", minWidth: "100px" },
+      { text: "Prop. Bed Lvl (ft)", key: "bedLevel", type: "number", step: "0.01", autoKey: "isBedLevelAuto", minWidth: "105px" },
+      { text: "Prop. Bed W (ft)", key: "bedWidth", type: "number", step: "0.1", minWidth: "95px" },
+      { text: "Prop. FSD (ft)", key: "fsd", type: "number", step: "0.01", minWidth: "90px" },
       { text: "Prop. Slope", key: "slope", type: "number", step: "0.000001", minWidth: "100px" },
       { text: "LACEY 'f'", key: "laceyF", type: "number", step: "0.01", minWidth: "80px" },
-      { text: "Free Board", key: "freeBoard", type: "number", step: "0.1", minWidth: "85px" },
+      { text: "Free Board (ft)", key: "freeBoard", type: "number", step: "0.1", minWidth: "95px" },
       { text: "Side Slope", key: "sideSlope", type: "number", step: "0.1", minWidth: "80px" },
       { text: "Bank Width", key: "bankWidth", type: "text", minWidth: "90px" },
-      { text: "Bank Level", key: "bankLevel", type: "number", step: "0.01", minWidth: "95px" },
+      { text: "Bank Level (ft)", key: "bankLevel", type: "number", step: "0.01", minWidth: "100px" },
     ];
   }
 
@@ -316,46 +320,46 @@ export function getDrawingColumns(
   if (!isRevised) {
     return [
       { text: "Name of Structure", key: "name", type: "datalist", minWidth: "140px" },
-      { text: "RD", key: "rd", type: "text", minWidth: "95px" },
-      { text: "NSL", key: "nsl", type: "number", step: "0.01", minWidth: "85px" },
-      { text: "Discharge (Q)", key: "q", type: "number", step: "0.1", minWidth: "90px" },
-      { text: "Water Level", key: "fsl", type: "number", step: "0.01", autoKey: "isFslAuto", minWidth: "95px" },
-      { text: "Bed Level", key: "bedLevel", type: "number", step: "0.01", autoKey: "isBedLevelAuto", minWidth: "95px" },
-      { text: "Bed Width", key: "bedWidth", type: "number", step: "0.1", minWidth: "85px" },
-      { text: "FSD", key: "fsd", type: "number", step: "0.01", minWidth: "80px" },
+      { text: "RD (ft)", key: "rd", type: "text", minWidth: "95px" },
+      { text: "NSL (ft)", key: "nsl", type: "number", step: "0.01", minWidth: "85px" },
+      { text: "Discharge Q (cfs)", key: "q", type: "number", step: "0.1", minWidth: "105px" },
+      { text: "Water Level (ft)", key: "fsl", type: "number", step: "0.01", autoKey: "isFslAuto", minWidth: "105px" },
+      { text: "Bed Level (ft)", key: "bedLevel", type: "number", step: "0.01", autoKey: "isBedLevelAuto", minWidth: "100px" },
+      { text: "Bed Width (ft)", key: "bedWidth", type: "number", step: "0.1", minWidth: "95px" },
+      { text: "FSD (ft)", key: "fsd", type: "number", step: "0.01", minWidth: "80px" },
       { text: "Slope", key: "slope", type: "number", step: "0.000001", minWidth: "100px" },
-      { text: "Free Board", key: "freeBoard", type: "number", step: "0.1", minWidth: "85px" },
+      { text: "Free Board (ft)", key: "freeBoard", type: "number", step: "0.1", minWidth: "95px" },
       { text: "Side Slope", key: "sideSlope", type: "number", step: "0.1", minWidth: "80px" },
       { text: "Bank Width L/R", key: "bankWidth", type: "text", minWidth: "95px" },
-      { text: "Bank Level", key: "bankLevel", type: "number", step: "0.01", minWidth: "95px" },
+      { text: "Bank Level (ft)", key: "bankLevel", type: "number", step: "0.01", minWidth: "100px" },
     ];
   }
   if (activeSubTab === "last") {
     return [
       { text: "Name of Structure", key: "name", type: "datalist", minWidth: "140px" },
-      { text: "RD", key: "rd", type: "text", minWidth: "95px" },
-      { text: "NSL", key: "nsl", type: "number", step: "0.01", minWidth: "85px" },
-      { text: "Last Q", key: "lastQ", type: "number", step: "0.1", minWidth: "85px" },
-      { text: "Last FSL", key: "lastFsl", type: "number", step: "0.01", autoKey: "isLastFslAuto", minWidth: "95px" },
-      { text: "Last Bed Lvl", key: "lastBedLevel", type: "number", step: "0.01", autoKey: "isLastBedLevelAuto", minWidth: "95px" },
-      { text: "Last Bed W", key: "lastBedWidth", type: "number", step: "0.1", minWidth: "85px" },
-      { text: "Last FSD", key: "lastFsd", type: "number", step: "0.01", minWidth: "80px" },
+      { text: "RD (ft)", key: "rd", type: "text", minWidth: "95px" },
+      { text: "NSL (ft)", key: "nsl", type: "number", step: "0.01", minWidth: "85px" },
+      { text: "Last Q (cfs)", key: "lastQ", type: "number", step: "0.1", minWidth: "95px" },
+      { text: "Last FSL (ft)", key: "lastFsl", type: "number", step: "0.01", autoKey: "isLastFslAuto", minWidth: "100px" },
+      { text: "Last Bed Lvl (ft)", key: "lastBedLevel", type: "number", step: "0.01", autoKey: "isLastBedLevelAuto", minWidth: "105px" },
+      { text: "Last Bed W (ft)", key: "lastBedWidth", type: "number", step: "0.1", minWidth: "95px" },
+      { text: "Last FSD (ft)", key: "lastFsd", type: "number", step: "0.01", minWidth: "90px" },
       { text: "Last Slope", key: "lastSlope", type: "number", step: "0.000001", minWidth: "100px" },
-      { text: "Free Board", key: "lastFreeBoard", type: "number", step: "0.1", minWidth: "85px" },
+      { text: "Free Board (ft)", key: "lastFreeBoard", type: "number", step: "0.1", minWidth: "95px" },
       { text: "Side Slope", key: "lastSideSlope", type: "number", step: "0.1", minWidth: "80px" },
       { text: "Bank Width L/R", key: "lastBankWidth", type: "text", minWidth: "95px" },
     ];
   }
   return [
-    { text: "Prop. Q", key: "q", type: "number", step: "0.1", minWidth: "85px" },
-    { text: "Prop. FSL", key: "fsl", type: "number", step: "0.01", autoKey: "isFslAuto", minWidth: "95px" },
-    { text: "Prop. Bed Lvl", key: "bedLevel", type: "number", step: "0.01", autoKey: "isBedLevelAuto", minWidth: "95px" },
-    { text: "Prop. Bed W", key: "bedWidth", type: "number", step: "0.1", minWidth: "85px" },
-    { text: "Prop. FSD", key: "fsd", type: "number", step: "0.01", minWidth: "80px" },
+    { text: "Prop. Q (cfs)", key: "q", type: "number", step: "0.1", minWidth: "95px" },
+    { text: "Prop. FSL (ft)", key: "fsl", type: "number", step: "0.01", autoKey: "isFslAuto", minWidth: "100px" },
+    { text: "Prop. Bed Lvl (ft)", key: "bedLevel", type: "number", step: "0.01", autoKey: "isBedLevelAuto", minWidth: "105px" },
+    { text: "Prop. Bed W (ft)", key: "bedWidth", type: "number", step: "0.1", minWidth: "95px" },
+    { text: "Prop. FSD (ft)", key: "fsd", type: "number", step: "0.01", minWidth: "90px" },
     { text: "Prop. Slope", key: "slope", type: "number", step: "0.000001", minWidth: "100px" },
-    { text: "Free Board", key: "freeBoard", type: "number", step: "0.1", minWidth: "85px" },
+    { text: "Free Board (ft)", key: "freeBoard", type: "number", step: "0.1", minWidth: "95px" },
     { text: "Side Slope", key: "sideSlope", type: "number", step: "0.1", minWidth: "80px" },
     { text: "Bank Width L/R", key: "bankWidth", type: "text", minWidth: "95px" },
-    { text: "Bank Level", key: "bankLevel", type: "number", step: "0.01", minWidth: "95px" },
+    { text: "Bank Level (ft)", key: "bankLevel", type: "number", step: "0.01", minWidth: "100px" },
   ];
 }

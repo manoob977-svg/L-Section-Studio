@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { buildPageMetadata } from "@/lib/seo";
+import { getCurrentAccessContext } from "@/lib/server-access";
 
 export const metadata = buildPageMetadata({
   title: "Owner Admin Console",
@@ -7,10 +9,14 @@ export const metadata = buildPageMetadata({
   noIndex: true,
 });
 
-export default function AdminLayout({
+export default async function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const ctx = await getCurrentAccessContext();
+  if (!ctx.authenticated || !ctx.isAdmin) {
+    redirect("/dashboard");
+  }
   return children;
 }

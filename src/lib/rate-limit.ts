@@ -60,9 +60,10 @@ export function resetRateLimit(key: string): void {
 export function getRateLimitClientIp(headers: Headers): string {
   const forwarded = headers.get("x-forwarded-for");
   const raw =
+    headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    headers.get("cf-connecting-ip")?.trim() ||
+    headers.get("x-real-ip")?.trim() ||
     (forwarded ? forwarded.split(",")[0]?.trim() : null) ||
-    headers.get("x-real-ip") ||
-    headers.get("cf-connecting-ip") ||
     "127.0.0.1";
   return raw.replace(/^::ffff:/i, "").trim() || "127.0.0.1";
 }

@@ -15,6 +15,7 @@ const KEYS = {
   STAMPS: "als_stamp_config_v2",
   MANNING_CANAL: "als_manning_canal_v2",
   MANNING_DRAIN: "als_manning_drain_v2",
+  LACEY_CANAL: "als_lacey_f_canal_v2",
   CALC_TRANSFER: "als_calc_transfer_v2",
 };
 
@@ -205,7 +206,7 @@ export function saveGlobalStampConfig(config: StampConfig): void {
 }
 
 export function getStoredManningN(kind: "canal" | "drain"): number {
-  if (typeof window === "undefined") return kind === "canal" ? 0.02 : 0.03;
+  if (typeof window === "undefined") return kind === "canal" ? 0.022 : 0.03;
   try {
     const key = kind === "canal" ? KEYS.MANNING_CANAL : KEYS.MANNING_DRAIN;
     const raw = localStorage.getItem(key);
@@ -216,7 +217,7 @@ export function getStoredManningN(kind: "canal" | "drain"): number {
   } catch {
     // ignore
   }
-  return kind === "canal" ? 0.02 : 0.03;
+  return kind === "canal" ? 0.022 : 0.03;
 }
 
 export function setStoredManningN(kind: "canal" | "drain", value: number): void {
@@ -224,6 +225,29 @@ export function setStoredManningN(kind: "canal" | "drain", value: number): void 
   try {
     const key = kind === "canal" ? KEYS.MANNING_CANAL : KEYS.MANNING_DRAIN;
     localStorage.setItem(key, String(value));
+  } catch {
+    // ignore
+  }
+}
+
+export function getStoredLaceyF(): number {
+  if (typeof window === "undefined") return 1.0;
+  try {
+    const raw = localStorage.getItem(KEYS.LACEY_CANAL);
+    if (raw) {
+      const f = parseFloat(raw);
+      if (Number.isFinite(f) && f > 0) return f;
+    }
+  } catch {
+    // ignore
+  }
+  return 1.0;
+}
+
+export function setStoredLaceyF(value: number): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(KEYS.LACEY_CANAL, String(value));
   } catch {
     // ignore
   }
@@ -251,6 +275,14 @@ export function loadDrawingProjectState(
   const def = createDefaultDrawingState(category);
   const kind = category.includes("canal") ? "canal" : "drain";
   def.manningN = getStoredManningN(kind);
+  if (kind === "canal") {
+    const defaultLacey = getStoredLaceyF();
+    def.sheetData = def.sheetData.map((r) => ({
+      ...r,
+      laceyF: defaultLacey,
+      ...(r.lastLaceyF !== undefined ? { lastLaceyF: defaultLacey } : {}),
+    }));
+  }
   return def;
 }
 

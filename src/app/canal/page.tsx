@@ -1,15 +1,17 @@
-"use client";
+import type { Metadata } from "next";
+import { getCanalPageMetadata } from "@/lib/seo";
+import { CanalStudioClient } from "@/components/CanalStudioClient";
 
-import React, { Suspense } from "react";
-import { CadDrawingStudio } from "@/components/CadDrawingStudio";
-import { EngineeringShell } from "@/components/EngineeringShell";
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string }>;
+}): Promise<Metadata> {
+  const resolved = await searchParams;
+  const mode = resolved?.mode === "revised" ? "revised" : "new";
+  return getCanalPageMetadata(mode);
+}
 
 export default function CanalPage() {
-  return (
-    <Suspense fallback={<div className="p-8 text-sm">Loading Canal Studio...</div>}>
-      <EngineeringShell allowPublicView requirePaidPlan featureLabel="Canal L-Section CAD Studio">
-        <CadDrawingStudio domain="canal" />
-      </EngineeringShell>
-    </Suspense>
-  );
+  return <CanalStudioClient defaultMode="new" />;
 }

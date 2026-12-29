@@ -96,6 +96,86 @@ export function buildPageMetadata({
   };
 }
 
+export function getCanalPageMetadata(mode: "new" | "revised"): Metadata {
+  if (mode === "revised") {
+    const title =
+      "Revised Canal L-Section Software | Sanctioned vs Proposed CAD Drawing";
+    const description =
+      "Prepare revised canal L-section drawings online. Compare sanctioned (existing) vs proposed FSL, Discharge (Q) and Bed Level, and export AutoCAD DXF & PDF.";
+    const canonical =
+      "https://l-section-studio.vercel.app/revised-canal-l-section";
+    const base = buildPageMetadata({
+      title,
+      description,
+      path: "/revised-canal-l-section",
+    });
+    return {
+      ...base,
+      title: { absolute: title },
+      description,
+      alternates: { canonical },
+    };
+  }
+
+  const title =
+    "Canal L-Section Design Software Online | AutoCAD DXF & PDF Export";
+  const description =
+    "Create irrigation canal L-section drawings online. Import Excel survey data, calculate Bed Level, FSL & Bank Level, and export AutoCAD DXF, PDF & SVG files.";
+  const canonical =
+    "https://l-section-studio.vercel.app/canal-l-section-software";
+  const base = buildPageMetadata({
+    title,
+    description,
+    path: "/canal-l-section-software",
+  });
+  return {
+    ...base,
+    title: { absolute: title },
+    description,
+    alternates: { canonical },
+  };
+}
+
+export function getDrainPageMetadata(mode: "new" | "revised"): Metadata {
+  if (mode === "revised") {
+    const title =
+      "Revised Drain L-Section Software | Sanctioned vs Proposed CAD Drawing";
+    const description =
+      "Prepare revised drain L-section drawings online. Compare sanctioned vs proposed outfall levels, Discharge (Q), FSL & Bed Level, and export AutoCAD DXF & PDF.";
+    const canonical =
+      "https://l-section-studio.vercel.app/revised-drain-l-section";
+    const base = buildPageMetadata({
+      title,
+      description,
+      path: "/revised-drain-l-section",
+    });
+    return {
+      ...base,
+      title: { absolute: title },
+      description,
+      alternates: { canonical },
+    };
+  }
+
+  const title =
+    "Drain L-Section Design Software Online | Surface & Sub-Drain CAD";
+  const description =
+    "Create surface and sub-drain L-section drawings online. Import Excel survey data, map outfalls and culverts, check Manning's n velocity, and export AutoCAD DXF & PDF.";
+  const canonical =
+    "https://l-section-studio.vercel.app/drain-l-section-software";
+  const base = buildPageMetadata({
+    title,
+    description,
+    path: "/drain-l-section-software",
+  });
+  return {
+    ...base,
+    title: { absolute: title },
+    description,
+    alternates: { canonical },
+  };
+}
+
 export function getSoftwareApplicationJsonLd() {
   const siteUrl = getSiteUrl();
   return {

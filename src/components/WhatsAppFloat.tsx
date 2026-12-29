@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 
 const WHATSAPP_GROUP_URL =
   "https://chat.whatsapp.com/KVEjQGGxHRKLtgzo0Wt17y";
 
 export function WhatsAppFloat() {
+  const pathname = usePathname();
   const buttonRef = useRef<HTMLAnchorElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -98,6 +100,10 @@ export function WhatsAppFloat() {
       dragMeta.current.moved = false;
     }
   };
+
+  if (pathname?.startsWith("/admin")) {
+    return null;
+  }
 
   return (
     <a

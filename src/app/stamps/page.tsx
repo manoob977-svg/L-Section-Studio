@@ -290,7 +290,7 @@ function StampsContent() {
         imageAlt="Title Block Stamps and Seals Digital Illustration"
         breadcrumbs={[
           { label: "Home", href: "/" },
-          { label: "Dashboard", href: "/dashboard" },
+          { label: "Canal L-Section Software", href: "/dashboard" },
           { label: "Stamps & Title Block", href: "/stamps" },
         ]}
         actions={
@@ -769,37 +769,65 @@ function StampsContent() {
           </div>
         </div>
 
-        {/* RIGHT: Live Title Block & Sheet Preview */}
-        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 xl:col-span-6">
-          <div className="mb-3 flex items-center justify-between">
-            <div>
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
-                Live CAD Title Block &amp; Sheet Preview
-              </h2>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                Updates automatically across Canal &amp; Drain L-Section drawings.
-              </p>
+        {/* RIGHT: Live Title Block & Sheet Preview + Quick Guide */}
+        <div className="space-y-5 xl:col-span-6">
+          <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
+                  Live CAD Title Block &amp; Sheet Preview
+                </h2>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Updates automatically across Canal &amp; Drain L-Section drawings.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  saveGlobalStampConfig(stampConfig);
+                  showToast("Stamps configuration saved!");
+                }}
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand-primary)] px-3 py-1.5 text-xs font-semibold text-white"
+              >
+                <Save className="h-3.5 w-3.5" />
+                Apply to Drawings
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                saveGlobalStampConfig(stampConfig);
-                showToast("Stamps configuration saved!");
-              }}
-              className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand-primary)] px-3 py-1.5 text-xs font-semibold text-white"
-            >
-              <Save className="h-3.5 w-3.5" />
-              Apply to Drawings
-            </button>
+
+            <div className="overflow-auto rounded-xl border border-[var(--border-hairline)] bg-slate-200/60 p-3 dark:bg-slate-950">
+              <svg
+                viewBox="0 0 1400 1000"
+                className="w-full rounded border border-slate-500/30 shadow-lg"
+                dangerouslySetInnerHTML={{ __html: svgMarkup }}
+              />
+            </div>
           </div>
 
-          <div className="overflow-auto rounded-xl border border-[var(--border-hairline)] bg-slate-200/60 p-3 dark:bg-slate-950">
-            <svg
-              viewBox="0 0 1400 1000"
-              className="w-full rounded border border-slate-500/30 shadow-lg"
-              dangerouslySetInnerHTML={{ __html: svgMarkup }}
-            />
-          </div>
+          <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
+            <h2 className="text-sm font-bold text-[var(--text-primary)]">
+              How to Customize Your CAD Title Block
+            </h2>
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                { num: "1.", label: "Edit Boxes & Logos" },
+                { num: "2.", label: "Resize & Reorder" },
+                { num: "3.", label: "Add Drawing Credits" },
+                { num: "4.", label: "Apply to All Drawings" },
+              ].map((step) => (
+                <div
+                  key={step.num}
+                  className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3"
+                >
+                  <p className="text-sm font-bold text-[var(--brand-primary)]">
+                    {step.num}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold leading-snug text-[var(--text-primary)]">
+                    {step.label}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
       </div>
 

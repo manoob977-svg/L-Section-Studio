@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
           manning_n_canal:
             body.manning_n_canal !== undefined
               ? body.manning_n_canal
-              : (existing?.manning_n_canal ?? 0.02),
+              : (existing?.manning_n_canal ?? 0.022),
           manning_n_drain:
             body.manning_n_drain !== undefined
               ? body.manning_n_drain

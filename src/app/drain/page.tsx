@@ -1,15 +1,17 @@
-"use client";
+import type { Metadata } from "next";
+import { getDrainPageMetadata } from "@/lib/seo";
+import { DrainStudioClient } from "@/components/DrainStudioClient";
 
-import React, { Suspense } from "react";
-import { CadDrawingStudio } from "@/components/CadDrawingStudio";
-import { EngineeringShell } from "@/components/EngineeringShell";
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string }>;
+}): Promise<Metadata> {
+  const resolved = await searchParams;
+  const mode = resolved?.mode === "revised" ? "revised" : "new";
+  return getDrainPageMetadata(mode);
+}
 
 export default function DrainPage() {
-  return (
-    <Suspense fallback={<div className="p-8 text-sm">Loading Drain Studio...</div>}>
-      <EngineeringShell allowPublicView requirePaidPlan featureLabel="Drain L-Section CAD Studio">
-        <CadDrawingStudio domain="drain" />
-      </EngineeringShell>
-    </Suspense>
-  );
+  return <DrainStudioClient defaultMode="new" />;
 }

@@ -91,3 +91,42 @@ export async function recordUserSignInAudit({
     return false;
   }
 }
+
+export interface AdminAuditPayload {
+  actorEmail: string;
+  action: string;
+  targetUserEmail?: string | null;
+  targetId?: string | null;
+  details?: Record<string, unknown>;
+  headers?: Headers;
+}
+
+/**
+ * Appends an immutable record to admin_audit_logs with server-verified IP & area.
+ */
+export async function recordAdminAuditLog({
+  actorEmail,
+  action,
+  targetUserEmail = null,
+  targetId = null,
+  details = {},
+  headers,
+}: AdminAuditPayload): Promise<void> {
+  if (!isSupabaseConfigured() || !hasServiceRoleKey()) return;
+  try {
+    const db = createSupabaseAdminClient();
+    const net = await getClientNetworkInfo(headers);
+    await db.from("admin_audit_logs").insert({
+      actor_email: actorEmail,
+      action,
+      target_user_email: targetUserEmail,
+      target_id: targetId,
+      details,
+      ip_address: net.ipAddress,
+      area_location: net.areaLocation,
+      created_at: new Date().toISOString(),
+    });
+  } catch {
+    // ignore if migration 005 has not been applied yet
+  }
+}

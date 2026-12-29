@@ -1,12 +1,11 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   Calculator,
   CheckCircle2,
-  ChevronDown,
   Clock,
   Droplets,
   GitBranch,
@@ -78,27 +77,6 @@ export function DashboardConsoleView({
   const { accessStatus } = useAccessStatus();
   const theme = useUiTheme();
   const isLight = theme === "light";
-  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
-  const faqCardRefs = useRef<Array<HTMLDivElement | null>>([]);
-
-  useEffect(() => {
-    if (openFaqIndex === null) return;
-    const handleOutsideClick = (event: MouseEvent) => {
-      const activeCard = faqCardRefs.current[openFaqIndex];
-      if (!activeCard || !activeCard.contains(event.target as Node)) {
-        setOpenFaqIndex(null);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpenFaqIndex(null);
-    };
-    document.addEventListener("click", handleOutsideClick);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("click", handleOutsideClick);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [openFaqIndex]);
 
   return (
     <div className="mx-auto max-w-[1520px] space-y-5 p-3 sm:space-y-6 sm:p-6">
@@ -133,10 +111,13 @@ export function DashboardConsoleView({
         imageAlt="Online Canal and Drain L-Section Design Software Preview"
         breadcrumbs={
           showExtendedSections
-            ? [{ label: "Home", href: "/" }]
+            ? [
+                { label: "Home", href: "/" },
+                { label: "Canal L-Section Software", href: "/" },
+              ]
             : [
                 { label: "Home", href: "/" },
-                { label: "Dashboard", href: "/dashboard" },
+                { label: "Canal L-Section Software", href: "/dashboard" },
               ]
         }
       />
@@ -578,10 +559,11 @@ export function DashboardConsoleView({
           </div>
         </div>
 
-        {/* BOX 6: 300x250 AD UNIT + OFFICIAL SOCIAL CHANNELS */}
+        {/* BOX 6: DUAL 300x250 AD UNITS + OFFICIAL SOCIAL CHANNELS */}
         <div className="flex flex-col items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 shadow-sm">
-          <div className="flex flex-1 items-center justify-center w-full">
-            <AdSlot slotId="mid_rectangle" />
+          <div className="flex w-full flex-1 flex-col items-center justify-evenly gap-3">
+            <AdSlot slotId="mid_rectangle" className="py-0" />
+            <AdSlot slotId="mid_rectangle" className="py-0" />
           </div>
 
           <div className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2">
@@ -721,49 +703,20 @@ export function DashboardConsoleView({
                 Frequently Asked Questions
               </h2>
             </div>
-            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
-              {ENGINEERING_FAQS.map((faq, idx) => {
-                const isOpen = openFaqIndex === idx;
-                return (
-                  <div
-                    key={faq.question}
-                    ref={(el) => {
-                      faqCardRefs.current[idx] = el;
-                    }}
-                    className={`rounded-xl border transition ${
-                      isOpen
-                        ? "border-[var(--brand-primary)]/50 bg-[var(--bg-subtle)] shadow-xs"
-                        : "border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--brand-primary)]/40"
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      aria-expanded={isOpen}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setOpenFaqIndex((prev) => (prev === idx ? null : idx));
-                      }}
-                      className="flex w-full items-center justify-between gap-3 p-3.5 text-left"
-                    >
-                      <h3 className="text-xs font-bold text-[var(--text-primary)]">
-                        {faq.question}
-                      </h3>
-                      <ChevronDown
-                        className={`h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform ${
-                          isOpen ? "rotate-180 text-[var(--brand-primary)]" : ""
-                        }`}
-                      />
-                    </button>
-                    {isOpen && (
-                      <div className="border-t border-[var(--border-hairline)] px-3.5 pb-3.5 pt-2.5">
-                        <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                          {faq.answer}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {ENGINEERING_FAQS.map((faq) => (
+                <div
+                  key={faq.question}
+                  className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-4"
+                >
+                  <h3 className="text-xs font-bold text-[var(--text-primary)]">
+                    {faq.question}
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                    {faq.answer}
+                  </p>
+                </div>
+              ))}
             </div>
           </section>
         </div>

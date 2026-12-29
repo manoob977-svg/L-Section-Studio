@@ -330,6 +330,10 @@ export interface CustomerProfileRecord {
   sign_in_count: number;
   is_permanent: boolean;
   discount_percent: number;
+  is_blocked?: boolean;
+  blocked_reason?: string | null;
+  blocked_at?: string | null;
+  blocked_by?: string | null;
   admin_note: string | null;
   updated_at: string;
   total_payments_count?: number;
@@ -384,10 +388,24 @@ export interface BackupSnapshotRecord {
   created_at: string;
 }
 
+export interface AdminAuditLogRecord {
+  id: string;
+  actor_email: string;
+  action: string;
+  target_user_email: string | null;
+  target_id: string | null;
+  details: Record<string, unknown>;
+  ip_address: string | null;
+  area_location: string | null;
+  created_at: string;
+}
+
 export interface AccessStatusResponse {
   authenticated: boolean;
   isAdmin: boolean;
   hasActiveAccess: boolean;
+  isBlocked?: boolean;
+  blockedReason?: string | null;
   userEmail: string | null;
   userName: string | null;
   loyalty?: {

@@ -1,8 +1,8 @@
 import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata = buildPageMetadata({
-  title: "Owner Admin Access",
-  description: "Private administrative sign-in portal for Auto L-Section Studio.",
+  title: "Private Admin Access",
+  description: "Private owner admin login portal.",
   path: "/admin-access",
   noIndex: true,
 });

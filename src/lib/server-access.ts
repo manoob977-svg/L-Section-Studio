@@ -93,6 +93,13 @@ export function verifyAdminCredentials(
   return userOk && passOk;
 }
 
+export function verifyReceiverUpdatePin(pinOrPassword: string): boolean {
+  const expected =
+    process.env.ADMIN_RECEIVER_PIN || process.env.ADMIN_PASSWORD || "123";
+  if (!pinOrPassword) return false;
+  return timingSafeMatch(pinOrPassword, expected);
+}
+
 export async function getCurrentAccessContext(): Promise<AccessStatusResponse> {
   const cookieStore = await cookies();
   const adminToken = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
@@ -212,8 +219,8 @@ export async function getCurrentAccessContext(): Promise<AccessStatusResponse> {
           }
         : null;
 
-    // Fetch latest payment request + customer loyalty profile
-    const [{ data: reqRows }, { data: profileRow }] = await Promise.all([
+    // Fetch latest payment request + customer loyalty/block profile
+    const [{ data: reqRows }, profileRes] = await Promise.all([
       dbClient
         .from("payment_requests")
         .select("*")
@@ -222,10 +229,21 @@ export async function getCurrentAccessContext(): Promise<AccessStatusResponse> {
         .limit(1),
       dbClient
         .from("customer_profiles")
-        .select("is_permanent, discount_percent, admin_note")
+        .select("*")
         .eq("user_id", user.id)
         .maybeSingle(),
     ]);
+
+    const profileRow = profileRes.data as
+      | {
+          is_permanent?: boolean;
+          discount_percent?: number;
+          admin_note?: string | null;
+          is_blocked?: boolean;
+          blocked_reason?: string | null;
+        }
+      | null;
+    const isBlocked = Boolean(profileRow?.is_blocked) && !isAdmin;
 
     const latestRequest =
       reqRows && reqRows.length > 0
@@ -235,7 +253,9 @@ export async function getCurrentAccessContext(): Promise<AccessStatusResponse> {
     return {
       authenticated: true,
       isAdmin,
-      hasActiveAccess: isAdmin || Boolean(activeSub),
+      hasActiveAccess: !isBlocked && (isAdmin || Boolean(activeSub)),
+      isBlocked,
+      blockedReason: profileRow?.blocked_reason ?? null,
       userEmail: user.email || null,
       userName:
         user.user_metadata?.full_name ||
@@ -248,7 +268,7 @@ export async function getCurrentAccessContext(): Promise<AccessStatusResponse> {
             admin_note: profileRow.admin_note ?? null,
           }
         : null,
-      subscription: activeSub,
+      subscription: isBlocked ? null : activeSub,
       latestRequest,
       paymentConfig,
     };

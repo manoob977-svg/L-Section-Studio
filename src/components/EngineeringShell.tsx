@@ -244,7 +244,7 @@ export function EngineeringShell({
           )}
         >
           <span className="flex items-center gap-2.5">
-            <LayoutDashboard className="h-4 w-4" />
+            <LayoutDashboard className="h-4 w-4 shrink-0" />
             <span>Dashboard</span>
           </span>
         </Link>
@@ -272,7 +272,8 @@ export function EngineeringShell({
                 href="/canal?mode=new"
                 onClick={() => setMobileNavOpen(false)}
                 className={subLinkClass(
-                  pathname === "/canal" && currentMode !== "revised"
+                  pathname === "/canal-l-section-software" ||
+                    (pathname === "/canal" && currentMode !== "revised")
                 )}
               >
                 <span className="flex items-center gap-2">
@@ -285,7 +286,8 @@ export function EngineeringShell({
                 href="/canal?mode=revised"
                 onClick={() => setMobileNavOpen(false)}
                 className={subLinkClass(
-                  pathname === "/canal" && currentMode === "revised"
+                  pathname === "/revised-canal-l-section" ||
+                    (pathname === "/canal" && currentMode === "revised")
                 )}
               >
                 <span className="flex items-center gap-2">
@@ -321,7 +323,8 @@ export function EngineeringShell({
                 href="/drain?mode=new"
                 onClick={() => setMobileNavOpen(false)}
                 className={subLinkClass(
-                  pathname === "/drain" && currentMode !== "revised"
+                  pathname === "/drain-l-section-software" ||
+                    (pathname === "/drain" && currentMode !== "revised")
                 )}
               >
                 <span className="flex items-center gap-2">
@@ -334,7 +337,8 @@ export function EngineeringShell({
                 href="/drain?mode=revised"
                 onClick={() => setMobileNavOpen(false)}
                 className={subLinkClass(
-                  pathname === "/drain" && currentMode === "revised"
+                  pathname === "/revised-drain-l-section" ||
+                    (pathname === "/drain" && currentMode === "revised")
                 )}
               >
                 <span className="flex items-center gap-2">

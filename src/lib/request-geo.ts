@@ -100,10 +100,10 @@ export async function getClientNetworkInfo(
 
   const forwarded = h.get("x-forwarded-for");
   const rawIp =
+    h.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    h.get("cf-connecting-ip")?.trim() ||
+    h.get("x-real-ip")?.trim() ||
     (forwarded ? forwarded.split(",")[0]?.trim() : null) ||
-    h.get("x-real-ip") ||
-    h.get("cf-connecting-ip") ||
-    h.get("x-vercel-forwarded-for") ||
     "127.0.0.1";
 
   let ipAddress = rawIp.replace(/^::ffff:/i, "").trim() || "127.0.0.1";

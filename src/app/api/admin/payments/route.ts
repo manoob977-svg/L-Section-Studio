@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentAccessContext } from "@/lib/server-access";
+import { recordAdminAuditLog } from "@/lib/audit";
+import {
+  getCurrentAccessContext,
+  verifyReceiverUpdatePin,
+} from "@/lib/server-access";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
   createSupabaseAdminClient,
@@ -42,6 +46,7 @@ export async function GET() {
       logsRes,
       backupsRes,
       projectsRes,
+      auditRes,
     ] = await Promise.all([
       db
         .from("payment_requests")
@@ -74,6 +79,11 @@ export async function GET() {
         .select("id, user_id, title, category, channel_type, begin_rd, finish_rd, updated_at")
         .order("updated_at", { ascending: false })
         .limit(500),
+      db
+        .from("admin_audit_logs")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(200),
     ]);
 
     if (reqErr) {
@@ -270,6 +280,7 @@ export async function GET() {
       projects,
       signInLogs: logsRes.data ?? [],
       backups,
+      auditLogs: auditRes.error ? [] : (auditRes.data ?? []),
       paymentConfig: cfg ?? ctx.paymentConfig,
       serviceRoleConfigured: hasServiceRoleKey(),
       adminBackupEmail:
@@ -348,6 +359,18 @@ export async function POST(request: NextRequest) {
             })
             .eq("id", requestId);
           if (updErr) throw updErr;
+          await recordAdminAuditLog({
+            actorEmail: reviewer,
+            action: "reject",
+            targetUserEmail: reqRow.user_email,
+            targetId: requestId,
+            details: {
+              tid: reqRow.transaction_id,
+              amount_pkr: reqRow.amount_pkr,
+              reason: adminNote,
+            },
+            headers: request.headers,
+          });
           return NextResponse.json({ status: "rejected" });
         }
 
@@ -398,6 +421,20 @@ export async function POST(request: NextRequest) {
           .eq("id", requestId);
         if (reqUpdErr) throw reqUpdErr;
 
+        await recordAdminAuditLog({
+          actorEmail: reviewer,
+          action: "approve",
+          targetUserEmail: reqRow.user_email,
+          targetId: requestId,
+          details: {
+            tid: reqRow.transaction_id,
+            duration_days: reqRow.duration_days,
+            amount_pkr: reqRow.amount_pkr,
+            expires_at: newExp,
+          },
+          headers: request.headers,
+        });
+
         return NextResponse.json({ status: "approved", expiresAt: newExp });
       }
 
@@ -413,6 +450,13 @@ export async function POST(request: NextRequest) {
       if (rpcErr) {
         return NextResponse.json({ error: rpcErr.message }, { status: 500 });
       }
+      await recordAdminAuditLog({
+        actorEmail: reviewer,
+        action,
+        targetId: requestId,
+        details: { reason: adminNote },
+        headers: request.headers,
+      });
       return NextResponse.json(rpcRes);
     }
 
@@ -421,6 +465,11 @@ export async function POST(request: NextRequest) {
       if (!userId) {
         return NextResponse.json({ error: "Missing userId" }, { status: 400 });
       }
+      const { data: existingSub } = await db
+        .from("user_subscriptions")
+        .select("user_email, plan_name")
+        .eq("user_id", userId)
+        .maybeSingle();
       const { error } = await db
         .from("user_subscriptions")
         .delete()
@@ -428,7 +477,64 @@ export async function POST(request: NextRequest) {
       if (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
       }
+      await recordAdminAuditLog({
+        actorEmail: reviewer,
+        action: "revoke",
+        targetUserEmail: existingSub?.user_email ?? null,
+        targetId: userId,
+        details: { revoked_plan: existingSub?.plan_name ?? null },
+        headers: request.headers,
+      });
       return NextResponse.json({ revoked: true });
+    }
+
+    if (action === "block_user" || action === "unblock_user") {
+      const userId = String(body.userId ?? "").trim();
+      const userEmail = String(body.userEmail ?? "").trim().toLowerCase();
+      const userName = body.userName ? String(body.userName).trim() : null;
+      const reason = body.reason ? String(body.reason).trim() : null;
+
+      if (!userId || !userEmail) {
+        return NextResponse.json(
+          { error: "userId and userEmail are required." },
+          { status: 400 }
+        );
+      }
+
+      const isBlocking = action === "block_user";
+      const nowIso = new Date().toISOString();
+
+      const { error: blockErr } = await db.from("customer_profiles").upsert(
+        {
+          user_id: userId,
+          user_email: userEmail,
+          user_name: userName || userEmail.split("@")[0],
+          is_blocked: isBlocking,
+          blocked_reason: isBlocking ? reason || "Suspended by Admin" : null,
+          blocked_at: isBlocking ? nowIso : null,
+          blocked_by: isBlocking ? reviewer : null,
+          updated_at: nowIso,
+        },
+        { onConflict: "user_id" }
+      );
+      if (blockErr) {
+        return NextResponse.json({ error: blockErr.message }, { status: 500 });
+      }
+
+      if (isBlocking) {
+        await db.from("user_subscriptions").delete().eq("user_id", userId);
+      }
+
+      await recordAdminAuditLog({
+        actorEmail: reviewer,
+        action,
+        targetUserEmail: userEmail,
+        targetId: userId,
+        details: { reason: isBlocking ? reason || "Suspended by Admin" : "Restored" },
+        headers: request.headers,
+      });
+
+      return NextResponse.json({ blocked: isBlocking });
     }
 
     if (action === "grant_manual") {
@@ -469,6 +575,18 @@ export async function POST(request: NextRequest) {
               "User has not signed in with this Gmail yet. Ask them to sign in once first.",
           },
           { status: 404 }
+        );
+      }
+
+      const { data: blockedProf } = await db
+        .from("customer_profiles")
+        .select("is_blocked")
+        .eq("user_id", matched.id)
+        .maybeSingle();
+      if (blockedProf?.is_blocked) {
+        return NextResponse.json(
+          { error: "This user is currently blocked. Unblock them before granting access." },
+          { status: 403 }
         );
       }
 
@@ -525,6 +643,16 @@ export async function POST(request: NextRequest) {
         { onConflict: "user_id" }
       );
       if (subErr) throw subErr;
+
+      await recordAdminAuditLog({
+        actorEmail: reviewer,
+        action: "grant_manual",
+        targetUserEmail: matched.email || email,
+        targetId: matched.id,
+        details: { duration_days: days, amount_pkr: amountPkr, plan_name: planLabel },
+        headers: request.headers,
+      });
+
       return NextResponse.json({ granted: true, expiresAt });
     }
 
@@ -561,25 +689,75 @@ export async function POST(request: NextRequest) {
       if (profErr) {
         return NextResponse.json({ error: profErr.message }, { status: 500 });
       }
+
+      await recordAdminAuditLog({
+        actorEmail: reviewer,
+        action: "update_customer_loyalty",
+        targetUserEmail: userEmail,
+        targetId: userId,
+        details: {
+          is_permanent: isPermanent,
+          discount_percent: discountPercent,
+          admin_note: adminNote,
+        },
+        headers: request.headers,
+      });
+
       return NextResponse.json({ updated: true });
     }
 
     if (action === "update_payment_config") {
-      const { error } = await db.from("payment_config").upsert(
-        {
-          id: 1,
-          raast_id: String(body.raast_id ?? "").trim(),
-          raast_title: String(body.raast_title ?? "").trim(),
-          jazzcash_number: String(body.jazzcash_number ?? "").trim(),
-          jazzcash_title: String(body.jazzcash_title ?? "").trim(),
-          instructions: String(body.instructions ?? "").trim(),
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "id" }
-      );
+      const confirmChange = Boolean(body.confirmChange);
+      const adminPin = String(body.adminPin ?? "");
+      if (!confirmChange || !verifyReceiverUpdatePin(adminPin)) {
+        return NextResponse.json(
+          {
+            error:
+              "Confirmation and valid Admin Password / Receiver PIN are required to modify receiver accounts.",
+          },
+          { status: 403 }
+        );
+      }
+
+      const { data: prevCfg } = await db
+        .from("payment_config")
+        .select("raast_id, raast_title, jazzcash_number, jazzcash_title")
+        .eq("id", 1)
+        .maybeSingle();
+
+      const nextCfg = {
+        id: 1,
+        raast_id: String(body.raast_id ?? "").trim(),
+        raast_title: String(body.raast_title ?? "").trim(),
+        jazzcash_number: String(body.jazzcash_number ?? "").trim(),
+        jazzcash_title: String(body.jazzcash_title ?? "").trim(),
+        instructions: String(body.instructions ?? "").trim(),
+        updated_at: new Date().toISOString(),
+      };
+
+      const { error } = await db
+        .from("payment_config")
+        .upsert(nextCfg, { onConflict: "id" });
       if (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
       }
+
+      await recordAdminAuditLog({
+        actorEmail: reviewer,
+        action: "update_payment_config",
+        targetId: "payment_config:1",
+        details: {
+          previous: prevCfg ?? null,
+          updated: {
+            raast_id: nextCfg.raast_id,
+            raast_title: nextCfg.raast_title,
+            jazzcash_number: nextCfg.jazzcash_number,
+            jazzcash_title: nextCfg.jazzcash_title,
+          },
+        },
+        headers: request.headers,
+      });
+
       return NextResponse.json({ updated: true });
     }
 

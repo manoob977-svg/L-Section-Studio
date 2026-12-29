@@ -248,7 +248,7 @@ export default function LoginPage() {
                 Engineer Sign In
               </h2>
               <p className="mt-1 text-xs text-[var(--text-muted)]">
-                Sign in with your Gmail (Google) or registered email account to enter the engineering dashboard.
+                Sign in with your Gmail (Google) or registered email account to enter Canal L-Section Software.
               </p>
             </div>
 
@@ -376,7 +376,7 @@ export default function LoginPage() {
                 )}
                 <span>
                   {authMode === "signin"
-                    ? "Sign In to Engineering Dashboard"
+                    ? "Sign In to Canal L-Section Software"
                     : "Create Engineer Account"}
                 </span>
               </button>

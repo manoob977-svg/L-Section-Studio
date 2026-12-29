@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   FileText,
@@ -8,6 +9,7 @@ import {
   ChevronRight,
   ClipboardPaste,
   Cloud,
+  Copy,
   Database,
   Download,
   FileCode,
@@ -15,15 +17,18 @@ import {
   FileSpreadsheet,
   FolderOpen,
   Hand,
+  Info,
   Loader2,
   Maximize2,
   Minimize2,
   Minus,
   Moon,
+  Play,
   Plus,
   Printer,
   RotateCcw,
   Save,
+  Star,
   Sun,
   Trash2,
   Upload,
@@ -72,6 +77,7 @@ import { PageHeaderBanner } from "./PageHeaderBanner";
 
 interface CadDrawingStudioProps {
   domain: "canal" | "drain";
+  defaultMode?: "new" | "revised";
 }
 
 function syncStampDrawingTitle(
@@ -90,10 +96,19 @@ function syncStampDrawingTitle(
   };
 }
 
-export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
+export function CadDrawingStudio({
+  domain,
+  defaultMode = "new",
+}: CadDrawingStudioProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const modeParam = searchParams.get("mode") === "revised" ? "revised" : "new";
+  const modeQuery = searchParams.get("mode");
+  const modeParam: "new" | "revised" =
+    modeQuery === "revised"
+      ? "revised"
+      : modeQuery === "new"
+        ? "new"
+        : defaultMode;
   const category: DrawingCategory = `${modeParam}-${domain}` as DrawingCategory;
   const isRevised = modeParam === "revised";
   const isCanal = domain === "canal";
@@ -126,6 +141,51 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
 
   const csvInputRef = useRef<HTMLInputElement>(null);
   const jsonInputRef = useRef<HTMLInputElement>(null);
+  const bulkPasteRef = useRef<HTMLTextAreaElement>(null);
+
+  const activeLaceyF =
+    projectState.sheetData[0]?.laceyF ??
+    projectState.sheetData[0]?.lastLaceyF ??
+    1.0;
+
+  const handleLaceyFChange = (val: number) => {
+    const clean = Number.isFinite(val) && val > 0 ? val : 1.0;
+    setProjectState((prev) => {
+      const updatedRows = prev.sheetData.map((r) => ({
+        ...r,
+        laceyF: clean,
+        ...(r.lastLaceyF !== undefined ? { lastLaceyF: clean } : {}),
+      }));
+      const next = { ...prev, sheetData: updatedRows };
+      saveDrawingProjectState(next);
+      return next;
+    });
+  };
+
+  const handleCopyTsvTable = () => {
+    const tsv = projectState.sheetData
+      .map((r) =>
+        [
+          r.name,
+          r.rd,
+          r.nsl,
+          r.q,
+          r.fsl,
+          r.bedLevel,
+          r.bedWidth,
+          r.fsd,
+          r.slope,
+          r.sideSlope,
+          r.freeBoard,
+          r.bankWidth,
+        ].join("\t")
+      )
+      .join("\n");
+    navigator.clipboard
+      .writeText(tsv)
+      .then(() => showToast("Table rows copied for Excel!"))
+      .catch(() => showToast("Could not access clipboard.", "err"));
+  };
 
   const showToast = useCallback(
     (text: string, type: "ok" | "err" | "info" = "ok") => {
@@ -721,21 +781,29 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
           badge={
             isCanal
               ? isRevised
-                ? "CANAL L-SECTION • REVISED"
-                : "CANAL L-SECTION • NEW"
+                ? "ONLINE CAD TOOL • REVISED & REMODELING"
+                : "ONLINE CAD TOOL • NEW CANAL"
               : isRevised
-                ? "DRAIN L-SECTION • REVISED"
-                : "DRAIN L-SECTION • NEW"
+                ? "ONLINE CAD TOOL • REVISED DRAIN & REMODELING"
+                : "ONLINE CAD TOOL • SURFACE & SUB-DRAIN"
           }
           title={
             isCanal
-              ? `${isRevised ? "Revised" : "New"} Canal L-Section CAD Drawing Studio`
-              : `${isRevised ? "Revised" : "New"} Drain L-Section CAD Drawing Studio`
+              ? isRevised
+                ? "Revised Canal L-Section Design Software Online"
+                : "Canal L-Section Design Software Online"
+              : isRevised
+                ? "Revised Drain L-Section Design Software Online"
+                : "Drain L-Section Design Software Online"
           }
           subtitle={
             isCanal
-              ? "Draft contract-grade Punjab Irrigation Canal longitudinal sections with Lacey's 'f', Bed Level, FSL, Bank Level, live multi-sheet SVG preview, and AutoCAD DXF export."
-              : "Draft Surface & Sub-Drain longitudinal sections with Outfall, Culvert & NSL terrain profiles, Manning's velocity, live SVG sheets, and AutoCAD DXF export."
+              ? isRevised
+                ? "Compare sanctioned (existing) vs. proposed canal design online. Import Excel survey data, check old vs. new FSL, Discharge (Q) & Bed Level, and export AutoCAD DXF, PDF & SVG drawings."
+                : "Create accurate canal longitudinal section drawings online. Import Excel survey data, calculate Bed Level, FSL & Bank Level, and export AutoCAD DXF, PDF & SVG files."
+              : isRevised
+                ? "Compare sanctioned (existing) vs. proposed drain design online. Import Excel survey data, review old vs. new outfall levels, Discharge (Q), FSL & Bed Level, and export AutoCAD DXF, PDF & SVG drawings."
+                : "Create surface and sub-drain longitudinal section drawings online. Import Excel survey data, map outfalls, culverts & NSL profiles, check Manning's n velocity, and export AutoCAD DXF, PDF & SVG files."
           }
           imageSrc={
             isCanal
@@ -747,47 +815,106 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
               ? "Canal L-Section Engineering Blueprint"
               : "Drain L-Section Engineering Blueprint"
           }
+          rightMediaOverlay={
+            isCanal ? (
+              <button
+                type="button"
+                onClick={() =>
+                  showToast(
+                    "Tutorial video link will be added soon — YouTube channel: @irfansbe",
+                    "info"
+                  )
+                }
+                title="Watch Tutorial on YouTube"
+                aria-label="YouTube Tutorial"
+                className="group/yt flex items-center justify-center rounded-2xl p-2 transition duration-200 hover:scale-110 focus:outline-none"
+              >
+                <svg
+                  viewBox="0 0 68 48"
+                  className="h-12 w-16 drop-shadow-xl"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M66.52,7.74c-0.78-2.93-2.49-5.41-5.42-6.19C55.79,.13,34,0,34,0S12.21,.13,6.9,1.55 C3.97,2.33,2.27,4.81,1.48,7.74C0.06,13.05,0,24,0,24s0.06,10.95,1.48,16.26c0.78,2.93,2.49,5.41,5.42,6.19 C12.21,47.87,34,48,34,48s21.79-0.13,27.1-1.55c2.93-0.78,4.64-3.26,5.42-6.19C67.94,34.95,68,24,68,24S67.94,13.05,66.52,7.74z"
+                    fill="#FF0000"
+                  />
+                  <path d="M 45,24 27,14 27,34" fill="#FFFFFF" />
+                </svg>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  showToast(
+                    "Tutorial video link will be added soon — YouTube channel: @irfansbe",
+                    "info"
+                  )
+                }
+                title="Watch 2-Min Tutorial"
+                aria-label="Watch 2-Min Tutorial"
+                className="group/yt flex flex-col items-center justify-center gap-1.5 rounded-xl p-2 transition duration-200 hover:scale-105 focus:outline-none"
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-900/75 text-white shadow-lg ring-1 ring-white/25 backdrop-blur-xs transition group-hover/yt:bg-slate-900/90">
+                  <Play className="ml-0.5 h-4 w-4 fill-current" />
+                </span>
+                <span className="rounded-md bg-slate-950/65 px-2 py-0.5 text-[11px] font-semibold tracking-tight text-white shadow-xs backdrop-blur-xs">
+                  Watch 2-Min Tutorial
+                </span>
+              </button>
+            )
+          }
           breadcrumbs={[
             { label: "Home", href: "/" },
-            { label: "Dashboard", href: "/dashboard" },
+            {
+              label: isCanal
+                ? "Canal L-Section Software"
+                : "Drain L-Section Software",
+              href: "/dashboard",
+            },
             {
               label: isCanal
                 ? `${isRevised ? "Revised" : "New"} Canal L-Section`
                 : `${isRevised ? "Revised" : "New"} Drain L-Section`,
-              href: `/${domain}?mode=${modeParam}`,
+              href: isCanal
+                ? isRevised
+                  ? "/revised-canal-l-section"
+                  : "/canal-l-section-software"
+                : isRevised
+                  ? "/revised-drain-l-section"
+                  : "/drain-l-section-software",
             },
           ]}
           actions={
-            <>
-              <div className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5">
-                <button
-                  type="button"
-                  onClick={() => router.push(`/${domain}?mode=new`)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                    !isRevised
-                      ? "bg-[var(--brand-primary)] text-white shadow-xs"
-                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  New L-Section
-                </button>
-                <button
-                  type="button"
-                  onClick={() => router.push(`/${domain}?mode=revised`)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                    isRevised
-                      ? "bg-amber-600 text-white shadow-xs"
-                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  Revised L-Section
-                </button>
-              </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => router.push(`/${domain}?mode=new`)}
+                className={`inline-flex whitespace-nowrap items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
+                  !isRevised
+                    ? "bg-[var(--brand-primary)] text-white shadow-xs"
+                    : "border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+                }`}
+              >
+                <Plus className="h-3 w-3" />
+                New L-Section
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push(`/${domain}?mode=revised`)}
+                className={`inline-flex whitespace-nowrap items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
+                  isRevised
+                    ? "bg-amber-600 text-white shadow-xs"
+                    : "border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+                }`}
+              >
+                <Star className="h-3 w-3" />
+                Revised L-Section
+              </button>
 
               <button
                 type="button"
                 onClick={() => setCloudModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+                className="inline-flex whitespace-nowrap items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
               >
                 <Cloud className="h-3.5 w-3.5 text-sky-500" />
                 Cloud Projects
@@ -797,39 +924,38 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
                 type="button"
                 onClick={handleSaveCloud}
                 disabled={savingCloud}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--brand-hover)] disabled:opacity-60"
+                className={
+                  isCanal || isRevised
+                    ? "inline-flex whitespace-nowrap items-center gap-1 rounded-lg bg-[var(--brand-primary)] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[var(--brand-hover)] disabled:opacity-60"
+                    : "inline-flex whitespace-nowrap items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-muted)] disabled:opacity-60"
+                }
               >
                 {savingCloud ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <Save className="h-3.5 w-3.5" />
                 )}
-                Save to Cloud
-              </button>
-
-              <button
-                type="button"
-                onClick={handleExportExcel}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/20"
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5" />
-                Export Excel (.xlsx)
+                Save
               </button>
 
               <button
                 type="button"
                 onClick={handleDownloadDxf}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+                className={
+                  isCanal || isRevised
+                    ? "inline-flex whitespace-nowrap items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-700"
+                    : "inline-flex whitespace-nowrap items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+                }
               >
-                <FileCode className="h-3.5 w-3.5 text-emerald-500" />
-                Download DXF (CAD)
+                <FileCode className="h-3.5 w-3.5" />
+                Download DXF
               </button>
 
               <button
                 type="button"
                 onClick={handleDownloadPdf}
                 disabled={exportingPdf}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                className="inline-flex whitespace-nowrap items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
               >
                 {exportingPdf ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -841,13 +967,28 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
 
               <button
                 type="button"
+                onClick={handleExportExcel}
+                className={
+                  isCanal
+                    ? "inline-flex whitespace-nowrap items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                    : isRevised
+                      ? "inline-flex whitespace-nowrap items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                      : "inline-flex whitespace-nowrap items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+                }
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+                Export Excel
+              </button>
+
+              <button
+                type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
+                className="inline-flex whitespace-nowrap items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
               >
                 <Printer className="h-3.5 w-3.5" />
-                Print (Plotter)
+                Print
               </button>
-            </>
+            </div>
           }
         />
 
@@ -895,7 +1036,7 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
               />
             </div>
 
-            <div className="w-28 sm:w-36">
+            <div className="w-28 sm:w-32">
               <label className="block text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 Manning&apos;s n
               </label>
@@ -904,7 +1045,7 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
                 step="0.001"
                 value={projectState.manningN}
                 onChange={(e) => {
-                  const val = parseFloat(e.target.value) || 0.02;
+                  const val = parseFloat(e.target.value) || (isCanal ? 0.022 : 0.03);
                   setProjectState((prev) => {
                     const next = { ...prev, manningN: val };
                     saveDrawingProjectState(next);
@@ -914,6 +1055,24 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
                 className="mt-0.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-mono text-[var(--text-primary)] outline-none focus:border-sky-500"
               />
             </div>
+
+            {isCanal && (
+              <div className="w-24 sm:w-28">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Lacey&apos;s f
+                </label>
+                <input
+                  type="number"
+                  step="0.05"
+                  min="0.1"
+                  value={activeLaceyF}
+                  onChange={(e) =>
+                    handleLaceyFChange(parseFloat(e.target.value) || 1.0)
+                  }
+                  className="mt-0.5 w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-mono text-[var(--text-primary)] outline-none focus:border-sky-500"
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -994,6 +1153,22 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
                     e.target.value = "";
                   }}
                 />
+                <button
+                  type="button"
+                  onClick={handleCopyTsvTable}
+                  title="Copy Table Data for Excel"
+                  className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                >
+                  <Copy className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => bulkPasteRef.current?.focus()}
+                  title="Paste from Excel"
+                  className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                >
+                  <ClipboardPaste className="h-4 w-4" />
+                </button>
                 <button
                   type="button"
                   onClick={handleExportCsv}
@@ -1140,7 +1315,7 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
                               }}
                               className={`w-full rounded px-1.5 py-1 font-mono text-xs outline-none focus:ring-1 focus:ring-sky-500 ${
                                 isAuto
-                                  ? "bg-emerald-500/10 text-emerald-500 font-semibold"
+                                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold"
                                   : "bg-transparent text-[var(--text-primary)]"
                               }`}
                             />
@@ -1157,12 +1332,19 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
             <div className="border-t border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 rounded-b-2xl">
               <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
                 <ClipboardPaste className="h-3.5 w-3.5 text-[var(--brand-primary)]" />
-                <span>Excel Copy-Paste Engine</span>
+                <span>
+                  {isRevised
+                    ? isCanal
+                      ? "Import Sanctioned / Proposed Data from Excel"
+                      : "Import Sanctioned / Proposed Drain Data"
+                    : `Import ${isCanal ? "Canal" : "Drain"} Survey Data from Excel`}
+                </span>
               </div>
               <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
                 Copy columns from Microsoft Excel and paste Tab-separated rows below to bulk load instantly.
               </p>
               <textarea
+                ref={bulkPasteRef}
                 value={bulkPasteText}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -1180,42 +1362,48 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
 
           {/* RIGHT PANE: Live CAD Sheet View */}
           <div className="flex flex-col rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] xl:col-span-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 rounded-t-2xl">
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-                <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
-                  Live CAD Sheet
-                </span>
+            <div className="space-y-2 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2.5 rounded-t-2xl">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+                  <span className="text-xs font-bold text-[var(--text-primary)]">
+                    {isRevised
+                      ? `Live Revised ${isCanal ? "Canal" : "Drain"} L-Section Preview`
+                      : `Live ${isCanal ? "Canal" : "Drain"} L-Section Drawing Preview`}
+                  </span>
+                </div>
+
+                {/* Sheet Page Switcher */}
+                <div className="flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
+                  <button
+                    type="button"
+                    disabled={fullSheetMode || currentPage === 0}
+                    onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
+                    className="rounded p-0.5 hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] disabled:opacity-30"
+                    title="Previous Sheet"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="px-1 font-medium">
+                    {fullSheetMode
+                      ? `Full Sheet (${pageRDStart} to ${pageRDEnd})`
+                      : `Sheet ${currentPage + 1} of ${totalPages} (${pageRDStart} to ${pageRDEnd})`}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={fullSheetMode || currentPage >= totalPages - 1}
+                    onClick={() =>
+                      setCurrentPage((p) => Math.min(totalPages - 1, p + 1))
+                    }
+                    className="rounded p-0.5 hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] disabled:opacity-30"
+                    title="Next Sheet"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
 
-              {/* Sheet Page Switcher */}
-              <div className="flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5">
-                <button
-                  type="button"
-                  disabled={fullSheetMode || currentPage === 0}
-                  onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
-                  className="rounded-full p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-30"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                </button>
-                <span className="px-1 text-[11px] font-semibold text-[var(--brand-primary)]">
-                  {fullSheetMode
-                    ? `Full Sheet (${pageRDStart} to ${pageRDEnd})`
-                    : `Sheet ${currentPage + 1} of ${totalPages} (${pageRDStart} to ${pageRDEnd})`}
-                </span>
-                <button
-                  type="button"
-                  disabled={fullSheetMode || currentPage >= totalPages - 1}
-                  onClick={() =>
-                    setCurrentPage((p) => Math.min(totalPages - 1, p + 1))
-                  }
-                  className="rounded-full p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-30"
-                >
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-
-              {/* Zoom / Pan / Full Preview Toggle / CAD Theme Controls */}
+              {/* Zoom / Pan / Full Preview / CAD Theme Controls */}
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
@@ -1228,36 +1416,13 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
                     setPan({ x: 0, y: 0 });
                   }}
                   title="Combine entire L-Section into one continuous sheet for wide-format Plotter & PDF"
-                  className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
                     fullSheetMode
-                      ? "border-teal-400 bg-teal-600/20 text-teal-300"
-                      : "border-teal-500/40 bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-teal-400"
+                      ? "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white"
+                      : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
                   }`}
                 >
-                  <span
-                    className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
-                      fullSheetMode ? "bg-teal-500" : "bg-slate-600"
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
-                        fullSheetMode ? "translate-x-3.5" : "translate-x-0.5"
-                      }`}
-                    />
-                  </span>
                   <span>Full Preview</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={toggleCadSheetTheme}
-                  title="Toggle CAD Sheet Background (White / Navy)"
-                  className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                >
-                  {cadTheme === "dark" ? (
-                    <Sun className="h-3.5 w-3.5 text-amber-400" />
-                  ) : (
-                    <Moon className="h-3.5 w-3.5" />
-                  )}
                 </button>
                 <button
                   type="button"
@@ -1285,6 +1450,18 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
                   className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleCadSheetTheme}
+                  title="Toggle CAD Sheet Background (White / Navy)"
+                  className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                >
+                  {cadTheme === "dark" ? (
+                    <Sun className="h-3.5 w-3.5 text-amber-400" />
+                  ) : (
+                    <Moon className="h-3.5 w-3.5" />
+                  )}
                 </button>
                 <button
                   type="button"
@@ -1350,6 +1527,141 @@ export function CadDrawingStudio({ domain }: CadDrawingStudioProps) {
             </div>
           </div>
         </div>
+
+        {/* Step-by-Step Guide Card */}
+        <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-[var(--text-primary)]">
+            <div className="flex items-center gap-2">
+              <Info className="h-4 w-4 text-[var(--brand-primary)]" />
+              <h2>
+                {isRevised
+                  ? `How to Prepare a Revised ${isCanal ? "Canal" : "Drain"} L-Section Online`
+                  : `How to Draw a ${isCanal ? "Canal" : "Drain"} L-Section Online (Step-by-Step)`}
+              </h2>
+            </div>
+            {isCanal ? (
+              <Link
+                href={
+                  isRevised
+                    ? "/canal-l-section-software"
+                    : "/revised-canal-l-section"
+                }
+                className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+              >
+                {isRevised
+                  ? "Open New Canal L-Section Software →"
+                  : "Open Revised Canal L-Section Software →"}
+              </Link>
+            ) : (
+              <Link
+                href={
+                  isRevised
+                    ? "/drain-l-section-software"
+                    : "/revised-drain-l-section"
+                }
+                className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+              >
+                {isRevised
+                  ? "Open New Drain L-Section Software →"
+                  : "Open Revised Drain L-Section Software →"}
+              </Link>
+            )}
+          </div>
+
+          {isRevised ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3.5">
+                <p className="text-xs font-bold text-[var(--text-primary)]">
+                  {isCanal
+                    ? "1. Enter Sanctioned Data"
+                    : "1. Enter Sanctioned Drain Data"}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
+                  {isCanal
+                    ? "Input existing approved RD, NSL, Discharge, and FSL levels."
+                    : "Input baseline surveyed NSL, old outfall, discharge Q & bed levels."}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3.5">
+                <p className="text-xs font-bold text-[var(--text-primary)]">
+                  {isCanal
+                    ? "2. Enter Proposed Design"
+                    : "2. Enter Proposed Drain Design"}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
+                  {isCanal
+                    ? "Specify new canal parameters, bed slope, and Lacey's f."
+                    : "Specify new hydraulic slope, revised FSL, structures, and Manning's n."}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3.5">
+                <p className="text-xs font-bold text-[var(--text-primary)]">
+                  3. Compare Dual CAD Bands
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
+                  {isCanal
+                    ? "Review side-by-side sanctioned vs. proposed profiles."
+                    : "Analyze old vs. new design profile lines and cross-sections side-by-side."}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3.5">
+                <p className="text-xs font-bold text-[var(--text-primary)]">
+                  4. Export DXF &amp; PDF
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
+                  {isCanal
+                    ? "Download multi-sheet AutoCAD DXF and printable PDFs."
+                    : "Generate and download production-ready AutoCAD DXF, SVG & PDF sheets instantly."}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3.5">
+                <p className="text-xs font-bold text-[var(--text-primary)]">
+                  {isCanal ? "1. Import Excel Data" : "1. Import Drain Survey Data"}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
+                  {isCanal
+                    ? "Paste survey RD, NSL & discharge data into the input table."
+                    : "Paste or upload chainage RD, NSL elevations, and structure names from Excel."}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3.5">
+                <p className="text-xs font-bold text-[var(--text-primary)]">
+                  {isCanal
+                    ? "2. Set Hydraulic Parameters"
+                    : "2. Set Manning's n & Outfall"}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
+                  {isCanal
+                    ? "Configure Manning's n, Lacey's f, bed slope, and drawing title."
+                    : "Configure design discharge Q, Manning's n roughness, bed slopes, and outfall levels."}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3.5">
+                <p className="text-xs font-bold text-[var(--text-primary)]">
+                  3. Preview Live CAD Sheet
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
+                  {isCanal
+                    ? "Instantly generate multi-sheet longitudinal profile with data bands."
+                    : "Instantly visualize the profile drawing with automatic multi-band data calculation."}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3.5">
+                <p className="text-xs font-bold text-[var(--text-primary)]">
+                  4. Export DXF &amp; PDF
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
+                  {isCanal
+                    ? "Download CAD-ready AutoCAD DXF, printable PDF, SVG, or Excel."
+                    : "Download production-ready AutoCAD DXF files, print PDFs, and SVG drawings."}
+                </p>
+              </div>
+            </div>
+          )}
+        </section>
 
         <AdSlot slotId="bottom_banner" />
       </div>

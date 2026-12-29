@@ -10,7 +10,9 @@ import {
   CreditCard,
   Loader2,
   Lock,
+  MessageCircle,
   RefreshCw,
+  Shield,
   ShieldCheck,
   Smartphone,
   Upload,
@@ -110,8 +112,35 @@ export function SubscriptionPaywall({
     }
   };
 
+  const handleFileChange = (file: File | null) => {
+    if (!file) {
+      setReceiptFile(null);
+      return;
+    }
+    const allowed = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
+    if (file.type && !allowed.has(file.type.toLowerCase())) {
+      setError("Only JPG, PNG, or WEBP receipt images are allowed.");
+      setReceiptFile(null);
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Receipt image must be under 5 MB.");
+      setReceiptFile(null);
+      return;
+    }
+    setError(null);
+    setReceiptFile(file);
+  };
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
+      {accessStatus.isBlocked && (
+        <div className="rounded-2xl border border-red-500/40 bg-[var(--milestone-bg)] p-4 text-xs text-[var(--milestone-fg)]">
+          <strong>Account Suspended:</strong>{" "}
+          {accessStatus.blockedReason ||
+            "Your account has been suspended by Admin. Contact support via WhatsApp if you believe this is an error."}
+        </div>
+      )}
       {/* Header Card */}
       <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -459,9 +488,9 @@ export function SubscriptionPaywall({
                 </span>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   className="hidden"
-                  onChange={(e) => setReceiptFile(e.target.files?.[0] || null)}
+                  onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
                 />
               </label>
             </div>
@@ -508,6 +537,57 @@ export function SubscriptionPaywall({
             </Link>
           )}
         </form>
+      </div>
+
+      {/* Trust & Support Highlights */}
+      <div className="grid grid-cols-1 gap-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
+        <div className="flex items-start gap-3">
+          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--brand-primary)]" />
+          <div>
+            <p className="text-xs font-bold text-[var(--text-primary)]">
+              Fast Verification
+            </p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+              Approved in minutes during working hours
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-start gap-3">
+          <Shield className="mt-0.5 h-5 w-5 shrink-0 text-[var(--brand-primary)]" />
+          <div>
+            <p className="text-xs font-bold text-[var(--text-primary)]">
+              No Auto-Renewal
+            </p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+              One-time payment, no hidden recurring charges
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-start gap-3">
+          <Lock className="mt-0.5 h-5 w-5 shrink-0 text-[var(--brand-primary)]" />
+          <div>
+            <p className="text-xs font-bold text-[var(--text-primary)]">
+              Secure Raast / JazzCash
+            </p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+              Direct transfers through official Pakistani gateways
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-start gap-3">
+          <MessageCircle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--brand-primary)]" />
+          <div>
+            <p className="text-xs font-bold text-[var(--text-primary)]">
+              Direct WhatsApp Support
+            </p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+              Need help? Contact support anytime
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );
