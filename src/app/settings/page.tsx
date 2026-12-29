@@ -161,7 +161,7 @@ function SettingsContent() {
         }
         breadcrumbs={[
           { label: "Home", href: "/" },
-          { label: "Dashboard", href: "/dashboard" },
+          { label: "L-Section Software", href: "/dashboard" },
           { label: "Hydraulic Formulas & Settings", href: "/settings" },
         ]}
         actions={

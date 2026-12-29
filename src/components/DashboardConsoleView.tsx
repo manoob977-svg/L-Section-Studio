@@ -113,11 +113,11 @@ export function DashboardConsoleView({
           showExtendedSections
             ? [
                 { label: "Home", href: "/" },
-                { label: "Canal L-Section Software", href: "/" },
+                { label: "L-Section Software", href: "/" },
               ]
             : [
                 { label: "Home", href: "/" },
-                { label: "Canal L-Section Software", href: "/dashboard" },
+                { label: "L-Section Software", href: "/dashboard" },
               ]
         }
       />

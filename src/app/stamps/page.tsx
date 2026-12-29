@@ -290,7 +290,7 @@ function StampsContent() {
         imageAlt="Title Block Stamps and Seals Digital Illustration"
         breadcrumbs={[
           { label: "Home", href: "/" },
-          { label: "Canal L-Section Software", href: "/dashboard" },
+          { label: "L-Section Software", href: "/dashboard" },
           { label: "Stamps & Title Block", href: "/stamps" },
         ]}
         actions={

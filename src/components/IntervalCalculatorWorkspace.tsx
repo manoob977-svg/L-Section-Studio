@@ -425,7 +425,7 @@ export function IntervalCalculatorWorkspace() {
         }
         breadcrumbs={[
           { label: "Home", href: "/" },
-          { label: "Dashboard", href: "/dashboard" },
+          { label: "L-Section Software", href: "/dashboard" },
           { label: "RD Interval Calculator", href: "/calculator" },
         ]}
         actions={

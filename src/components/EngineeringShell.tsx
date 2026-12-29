@@ -267,7 +267,7 @@ export function EngineeringShell({
         >
           <span className="flex items-center gap-2.5">
             <LayoutDashboard className="h-4 w-4 shrink-0" />
-            <span>Dashboard</span>
+            <span>L-Section Software</span>
           </span>
         </Link>
 

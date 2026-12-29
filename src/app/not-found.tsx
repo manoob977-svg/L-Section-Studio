@@ -38,7 +38,7 @@ export default function NotFoundPage() {
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-4 py-2.5 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
           >
             <Layers className="h-4 w-4 text-sky-500" />
-            Canal L-Section Software
+            L-Section Software
           </Link>
           <Link
             href="/calculator"
