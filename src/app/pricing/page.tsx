@@ -49,7 +49,10 @@ function PricingContent() {
                 <strong>Current Active Package:</strong>{" "}
                 {accessStatus.subscription.plan_name} •{" "}
                 <strong>
-                  {formatRemainingTime(accessStatus.subscription.expires_at)}
+                  {formatRemainingTime(
+                    accessStatus.subscription.expires_at,
+                    accessStatus.serverNow
+                  )}
                 </strong>{" "}
                 (Buying another plan below will extend your expiry time!)
               </span>

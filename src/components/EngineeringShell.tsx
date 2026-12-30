@@ -456,7 +456,10 @@ export function EngineeringShell({
                 {accessStatus.subscription ? (
                   <div className="rounded-lg bg-[var(--ok-bg)] px-2 py-1 text-[10px] font-bold text-[var(--ok-fg)]">
                     {accessStatus.subscription.plan_name} •{" "}
-                    {formatRemainingTime(accessStatus.subscription.expires_at)}
+                    {formatRemainingTime(
+                      accessStatus.subscription.expires_at,
+                      accessStatus.serverNow
+                    )}
                   </div>
                 ) : (
                   <Link
@@ -587,7 +590,10 @@ export function EngineeringShell({
               {accessStatus.subscription && !accessStatus.isAdmin && (
                 <span className="hidden items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-[var(--ok-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--ok-fg)] md:inline-flex">
                   <Crown className="h-3.5 w-3.5" />
-                  {formatRemainingTime(accessStatus.subscription.expires_at)}
+                  {formatRemainingTime(
+                    accessStatus.subscription.expires_at,
+                    accessStatus.serverNow
+                  )}
                 </span>
               )}
 

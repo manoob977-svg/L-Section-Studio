@@ -423,4 +423,5 @@ export interface AccessStatusResponse {
   } | null;
   latestRequest: PaymentRequestRecord | null;
   paymentConfig: PaymentConfig;
+  serverNow?: string;
 }

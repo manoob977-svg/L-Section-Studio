@@ -286,6 +286,7 @@ export async function GET() {
       adminBackupEmail:
         process.env.ADMIN_EMAILS?.split(",")[0]?.trim() || "manoob977@gmail.com",
       resendConfigured: Boolean(process.env.RESEND_API_KEY),
+      serverNow: new Date().toISOString(),
     });
   } catch (err) {
     return NextResponse.json(

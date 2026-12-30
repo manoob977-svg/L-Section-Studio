@@ -100,6 +100,7 @@ function AdminConsoleContent() {
   const [serviceRoleConfigured, setServiceRoleConfigured] = useState(false);
   const [adminBackupEmail, setAdminBackupEmail] = useState("manoob977@gmail.com");
   const [resendConfigured, setResendConfigured] = useState(false);
+  const [serverNowMs, setServerNowMs] = useState<number | null>(null);
   const supabaseReady = isSupabaseConfigured();
 
   const [filterTab, setFilterTab] = useState<
@@ -192,6 +193,10 @@ function AdminConsoleContent() {
         setBackupTargetEmail((prev) => prev || data.adminBackupEmail);
       }
       setResendConfigured(Boolean(data.resendConfigured));
+      if (data.serverNow) {
+        const parsedServerMs = new Date(data.serverNow).getTime();
+        if (Number.isFinite(parsedServerMs)) setServerNowMs(parsedServerMs);
+      }
 
       const nextEdits: Record<
         string,
@@ -478,7 +483,7 @@ function AdminConsoleContent() {
     }
   };
 
-  const nowMs = Date.now();
+  const nowMs = serverNowMs ?? Date.now();
   const twelveHoursMs = 12 * 60 * 60 * 1000;
   const pendingCount = requests.filter((r) => r.status === "pending").length;
   const activeSubsCount = subscriptions.filter(
@@ -1051,7 +1056,7 @@ function AdminConsoleContent() {
                               {isGranted && c.active_expires_at ? (
                                 <div>
                                   <span className="rounded-full bg-[var(--ok-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--ok-fg)]">
-                                    ACCEPTED • {formatRemainingTime(c.active_expires_at)}
+                                    ACCEPTED • {formatRemainingTime(c.active_expires_at, nowMs)}
                                   </span>
                                   <div className="mt-1 text-[11px] text-[var(--text-muted)]">
                                     {c.active_plan_name} (Rs.{" "}
@@ -1773,7 +1778,7 @@ function AdminConsoleContent() {
                                   : "bg-[var(--ok-bg)] text-[var(--ok-fg)]"
                               }`}
                             >
-                              {formatRemainingTime(s.expires_at)}
+                              {formatRemainingTime(s.expires_at, nowMs)}
                             </span>
                             {expiringSoon && (
                               <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">

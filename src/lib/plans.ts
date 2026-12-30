@@ -44,8 +44,18 @@ export const DEFAULT_PAYMENT_CONFIG: PaymentConfig = {
     "Send exact PKR package fee via Raast ID or JazzCash, then submit your Transaction ID (TID) and receipt screenshot for Admin verification.",
 };
 
-export function formatRemainingTime(expiresAtIso: string): string {
-  const diffMs = new Date(expiresAtIso).getTime() - Date.now();
+export function formatRemainingTime(
+  expiresAtIso: string,
+  referenceNow?: string | number | null
+): string {
+  const refMs =
+    typeof referenceNow === "number"
+      ? referenceNow
+      : referenceNow
+        ? new Date(referenceNow).getTime()
+        : NaN;
+  const nowMs = Number.isFinite(refMs) ? refMs : Date.now();
+  const diffMs = new Date(expiresAtIso).getTime() - nowMs;
   if (!Number.isFinite(diffMs) || diffMs <= 0) return "Expired";
   const totalMinutes = Math.floor(diffMs / 60000);
   const days = Math.floor(totalMinutes / (60 * 24));

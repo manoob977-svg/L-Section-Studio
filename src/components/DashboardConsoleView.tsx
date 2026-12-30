@@ -142,7 +142,10 @@ export function DashboardConsoleView({
                     <strong>Active Package:</strong>{" "}
                     {accessStatus.subscription.plan_name} •{" "}
                     <strong>
-                      {formatRemainingTime(accessStatus.subscription.expires_at)}
+                      {formatRemainingTime(
+                        accessStatus.subscription.expires_at,
+                        accessStatus.serverNow
+                      )}
                     </strong>{" "}
                     (Expires{" "}
                     {new Date(

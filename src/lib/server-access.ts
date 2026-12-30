@@ -139,6 +139,7 @@ export async function getCurrentAccessContext(): Promise<AccessStatusResponse> {
       subscription: null,
       latestRequest: null,
       paymentConfig,
+      serverNow: new Date().toISOString(),
     };
   }
 
@@ -152,6 +153,7 @@ export async function getCurrentAccessContext(): Promise<AccessStatusResponse> {
       subscription: null,
       latestRequest: null,
       paymentConfig: fallbackPaymentConfig,
+      serverNow: new Date().toISOString(),
     };
   }
 
@@ -171,6 +173,7 @@ export async function getCurrentAccessContext(): Promise<AccessStatusResponse> {
         subscription: null,
         latestRequest: null,
         paymentConfig: fallbackPaymentConfig,
+        serverNow: new Date().toISOString(),
       };
     }
 
@@ -271,6 +274,7 @@ export async function getCurrentAccessContext(): Promise<AccessStatusResponse> {
       subscription: isBlocked ? null : activeSub,
       latestRequest,
       paymentConfig,
+      serverNow: new Date().toISOString(),
     };
   } catch {
     return {
@@ -282,6 +286,7 @@ export async function getCurrentAccessContext(): Promise<AccessStatusResponse> {
       subscription: null,
       latestRequest: null,
       paymentConfig: fallbackPaymentConfig,
+      serverNow: new Date().toISOString(),
     };
   }
 }
