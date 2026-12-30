@@ -39,6 +39,18 @@ export default function LoginPage() {
 
   useEffect(() => {
     setTheme(getStoredUiTheme());
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const errParam = params.get("error");
+      const errDesc = params.get("error_description");
+      if (errParam === "auth_callback_failed") {
+        setError(
+          "Gmail sign-in session could not be verified. Please try again."
+        );
+      } else if (errDesc || errParam) {
+        setError(errDesc || errParam);
+      }
+    } catch {}
     resolveActiveSession().then((session) => {
       if (session) router.replace("/dashboard");
     });
@@ -138,13 +150,15 @@ export default function LoginPage() {
       const isLocal = host === "localhost" || host === "127.0.0.1";
       const isPreviewVercel =
         host.endsWith(".vercel.app") && host !== "l-section-studio.vercel.app";
+      const envSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "");
+      const safeProdOrigin =
+        envSiteUrl && !envSiteUrl.includes("-projects.vercel.app")
+          ? envSiteUrl
+          : "https://l-section-studio.vercel.app";
       const callbackOrigin = isLocal
         ? window.location.origin
         : isPreviewVercel
-          ? (
-              process.env.NEXT_PUBLIC_SITE_URL ||
-              "https://l-section-studio.vercel.app"
-            ).replace(/\/+$/, "")
+          ? safeProdOrigin
           : window.location.origin;
 
       const { error: oauthErr } = await supabase.auth.signInWithOAuth({

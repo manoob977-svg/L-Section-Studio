@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 
+const PUBLIC_PRODUCTION_ORIGIN = "https://l-section-studio.vercel.app";
+
 function resolveSafeRedirectOrigin(request: Request, fallbackOrigin: string): string {
   if (process.env.NODE_ENV === "development") {
     return fallbackOrigin;
@@ -11,11 +13,14 @@ function resolveSafeRedirectOrigin(request: Request, fallbackOrigin: string): st
     request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
   const host = forwardedHost || new URL(request.url).hostname;
 
+  const envSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "");
+  const safeProdOrigin =
+    envSiteUrl && !envSiteUrl.includes("-projects.vercel.app")
+      ? envSiteUrl
+      : PUBLIC_PRODUCTION_ORIGIN;
+
   if (host.endsWith(".vercel.app") && host !== "l-section-studio.vercel.app") {
-    return (
-      process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") ||
-      "https://l-section-studio.vercel.app"
-    );
+    return safeProdOrigin;
   }
   if (forwardedHost) {
     return `${forwardedProto}://${forwardedHost}`;
